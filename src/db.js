@@ -1,0 +1,156 @@
+import Dexie, { liveQuery } from 'dexie'
+import { useEffect, useState } from 'react'
+import { me, getProfile } from './profile'
+
+export const db = new Dexie('bibliotheque')
+db.version(1).stores({
+  libraries: 'id, name',
+  books: 'id, libraryId, isbn, title, updatedAt',
+  files: 'bookId',
+})
+db.version(2).stores({
+  libraries: 'id, name',
+  books: 'id, libraryId, isbn, title, updatedAt',
+  files: 'bookId',
+  notifications: 'id, createdAt',
+  covers: 'key, lastUsed',
+})
+
+export const uid = () =>
+  (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2))
+export const now = () => Date.now()
+
+// Champs communs du livre. Lu / note / dates de lecture sont personnels : voir userData.
+export const EMPTY_BOOK = {
+  title: '', subtitle: '', authors: [], series: '', seriesNumber: '', isbn: '', publisher: '',
+  publishedDate: '', pages: '', format: '', genre: '', language: '', location: '', price: '',
+  description: '', notes: '', signed: false,
+  loanedTo: '', loanDate: '', shelves: [], anthology: [], cover: '', hasEbook: false, ebookName: '',
+}
+const PERSONAL = ['read', 'rating', 'readStart', 'readEnd']
+
+export function useLive(fn, deps = [], initial) {
+  const [value, setValue] = useState(initial)
+  useEffect(() => {
+    const sub = liveQuery(fn).subscribe({ next: setValue, error: (e) => console.error(e) })
+    return () => sub.unsubscribe()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
+  return value
+}
+
+// --- Données personnelles par utilisateur (lu, note, dates) ---
+// Chacun voit celles des autres, mais ne peut modifier que les siennes.
+export function myData(b, userId = me()) {
+  const u = b?.userData?.[userId]
+  return { read: !!u?.read, rating: u?.rating || 0, readStart: u?.readStart || '', readEnd: u?.readEnd || '' }
+}
+export function othersData(b, userId = me()) {
+  return Object.entries(b?.userData || {}).filter(([id, u]) => id !== userId && (u.read || u.rating || u.readStart)).map(([id, u]) => ({ id, ...u }))
+}
+export function averageRating(b) {
+  const r = Object.values(b?.userData || {}).map((u) => u.rating).filter((x) => x > 0)
+  return r.length ? { avg: r.reduce((a, c) => a + c, 0) / r.length, count: r.length } : null
+}
+// Déplace les anciens champs lu/note (import, ancienne version) vers les données de l'utilisateur.
+function personalize(b) {
+  const has = PERSONAL.some((k) => b[k])
+  const out = { ...b }
+  if (has && !out.userData?.[me()]) {
+    out.userData = { ...(out.userData || {}), [me()]: { read: !!b.read, rating: b.rating || 0, readStart: b.readStart || '', readEnd: b.readEnd || '', updatedAt: now() } }
+  }
+  for (const k of PERSONAL) delete out[k]
+  return out
+}
+export async function setMyData(book, patch) {
+  const cur = await db.books.get(book.id)
+  const userData = { ...(cur.userData || {}), [me()]: { ...myData(cur), ...patch, updatedAt: now() } }
+  await db.books.update(book.id, { userData })
+  touched(book.libraryId)
+}
+
+// --- Bibliothèques ---
+export function memberEntry(role = 'owner') {
+  const p = getProfile()
+  return { pseudo: p.pseudo || '', role, updatedAt: p.updatedAt || now() }
+}
+export async function ensureDefaultLibrary() {
+  const count = await db.libraries.count()
+  if (count === 0) {
+    await db.libraries.put({
+      id: uid(), name: 'Ma bibliothèque', role: 'owner', color: '#3e7bfa', members: { [me()]: memberEntry('owner') },
+      shelves: ['À lire', 'Favoris'], followers: [], sync: null, createdAt: now(), updatedAt: now(),
+    })
+  }
+  // Migration unique : lu/note passent dans les données personnelles.
+  if (!localStorage.getItem('biblio.migr.userdata')) {
+    const all = await db.books.toArray()
+    const changed = all.filter((b) => PERSONAL.some((k) => k in b)).map(personalize)
+    if (changed.length) await db.books.bulkPut(changed)
+    localStorage.setItem('biblio.migr.userdata', '1')
+  }
+}
+export async function createLibrary(name) {
+  const lib = { id: uid(), name, role: 'owner', color: pickColor(name), members: { [me()]: memberEntry('owner') }, shelves: [], followers: [], sync: null, createdAt: now(), updatedAt: now() }
+  await db.libraries.put(lib)
+  return lib
+}
+export async function updateLibrary(id, patch) {
+  await db.libraries.update(id, { ...patch, updatedAt: now() })
+  touched(id)
+}
+export async function deleteLibrary(id) {
+  await db.transaction('rw', db.libraries, db.books, db.files, async () => {
+    const ids = await db.books.where('libraryId').equals(id).primaryKeys()
+    await db.files.bulkDelete(ids)
+    await db.books.where('libraryId').equals(id).delete()
+    await db.libraries.delete(id)
+  })
+}
+const COLORS = ['#3e7bfa', '#f2994a', '#27ae60', '#eb5757', '#9b51e0', '#2d9cdb', '#e2b93b']
+export const pickColor = (s) => COLORS[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length]
+
+export function getCurrentLibraryId() { return localStorage.getItem('biblio.currentLib') }
+export function setCurrentLibraryId(id) { localStorage.setItem('biblio.currentLib', id); window.dispatchEvent(new Event('currentlib')) }
+export function useCurrentLibrary() {
+  const [id, setId] = useState(getCurrentLibraryId())
+  useEffect(() => {
+    const h = () => setId(getCurrentLibraryId())
+    window.addEventListener('currentlib', h)
+    return () => window.removeEventListener('currentlib', h)
+  }, [])
+  const libs = useLive(() => db.libraries.toArray(), [], [])
+  const lib = libs.find((l) => l.id === id) || libs[0]
+  return { lib, libs }
+}
+
+// --- Livres ---
+export async function saveBook(book) {
+  const b = personalize({ ...EMPTY_BOOK, ...book, id: book.id || uid(), updatedAt: now(), deleted: false })
+  if (!b.addedAt) b.addedAt = now()
+  await db.books.put(b)
+  touched(b.libraryId)
+  return b
+}
+export async function addBooks(libraryId, list) {
+  const t = now()
+  const rows = list.map((b, i) => personalize({ ...EMPTY_BOOK, ...b, id: b.id || uid(), libraryId, addedAt: b.addedAt || t + i, updatedAt: t + i, deleted: false }))
+  await db.books.bulkPut(rows)
+  touched(libraryId)
+  return rows
+}
+export async function deleteBook(id) {
+  const b = await db.books.get(id)
+  if (!b) return
+  // Pierre tombale : conservée pour que la suppression se propage à la synchro.
+  await db.books.put({ id: b.id, libraryId: b.libraryId, deleted: true, updatedAt: now(), title: b.title })
+  await db.files.delete(id)
+  touched(b.libraryId)
+}
+export const liveBooks = (libraryId) =>
+  db.books.where('libraryId').equals(libraryId || '').filter((b) => !b.deleted).toArray()
+
+// Signale une modification : la synchro automatique écoute cet évènement.
+export function touched(libraryId) {
+  window.dispatchEvent(new CustomEvent('library-changed', { detail: libraryId }))
+}

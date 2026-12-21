@@ -1,0 +1,17 @@
+node_modules
+dist
+.env
+android/app/build
+android/build
+scripts/notify.env
+scripts/*.pem
+.tmp-test
+.DS_Store
+.shots
+*.log
+# Fichiers générés par Capacitor à chaque « cap sync »
+android/app/src/main/assets/public
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/capacitor-cordova-android-plugins
+android/local.properties

@@ -1,0 +1,9 @@
+{
+  "appId": "fr.garnajee.bibliotheque",
+  "appName": "Bibliothèque",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": ["login.microsoftonline.com", "login.live.com", "www.dropbox.com"]
+  }
+}

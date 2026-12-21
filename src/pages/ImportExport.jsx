@@ -1,0 +1,252 @@
+import { useState } from 'react'
+import { Page, Card, Row, Label, Switch, Sheet, useToast } from '../components/Ui'
+import Icon from '../components/Icon'
+import { useCurrentLibrary, db, addBooks, liveBooks, now, myData } from '../db'
+import { HelpCsv, HelpCalibre, HelpSqlite, HelpEbooks, HelpIsbn, HelpBookCatalogue, HelpBackup } from '../components/Help'
+import { notify } from '../notifications'
+import { lookupIsbn } from '../api/books'
+import { extractIsbns } from '../isbn'
+import {
+  readCsv, readSheet, readJson, readSqlite, readEbook, booksToRows, booksToBookCatalogue, booksToCalibre,
+  toCsv, toSheet, toSqlite, ebooksZip, download,
+} from '../io/formats'
+
+const stamp = () => new Date().toISOString().slice(0, 10)
+const safe = (s) => s.replace(/[^\wÀ-ſ -]+/g, '').trim().replace(/\s+/g, '_') || 'bibliotheque'
+
+export default function ImportExport() {
+  const toast = useToast()
+  const { lib, libs } = useCurrentLibrary()
+  const [pending, setPending] = useState(null) // { books, files, label }
+  const [skipDup, setSkipDup] = useState(true)
+  const [complete, setComplete] = useState(true)
+  const [progress, setProgress] = useState(null)
+  const [isbnText, setIsbnText] = useState('')
+  const [isbnOpen, setIsbnOpen] = useState(false)
+  const [allLibs, setAllLibs] = useState(false)
+
+  if (!lib) return null
+  const ro = lib.readOnly
+
+  const readFiles = async (fileList) => {
+    const files = [...fileList]
+    if (!files.length) return
+    try {
+      let books = []
+      const ebookFiles = new Map()
+      for (const f of files) {
+        const ext = f.name.split('.').pop().toLowerCase()
+        if (ext === 'csv' || ext === 'tsv') books.push(...(await readCsv(f)))
+        else if (['xlsx', 'xls', 'ods', 'numbers'].includes(ext)) books.push(...(await readSheet(f)))
+        else if (ext === 'json') {
+          const r = await readJson(f)
+          if (r.backup) return restoreBackup(r.backup)
+          books.push(...r.books)
+        } else if (['db', 'sqlite', 'sqlite3'].includes(ext)) books.push(...(await readSqlite(f)))
+        else if (ext === 'txt') {
+          setIsbnText(await f.text())
+          setIsbnOpen(true)
+          return
+        } else if (['epub', 'pdf', 'mobi', 'azw', 'azw3', 'fb2', 'cbz', 'cbr'].includes(ext)) {
+          const b = await readEbook(f)
+          b.id = crypto.randomUUID()
+          ebookFiles.set(b.id, f)
+          books.push(b)
+        } else toast(`Format non pris en charge : ${f.name}`)
+      }
+      if (!books.length) return toast('Aucun livre trouvé dans ce fichier')
+      setPending({ books, files: ebookFiles, label: files.length === 1 ? files[0].name : `${files.length} fichiers` })
+    } catch (e) { toast(e.message) }
+  }
+
+  const runImport = async () => {
+    const { books, files } = pending
+    setPending(null)
+    const existing = await liveBooks(lib.id)
+    const isbns = new Set(existing.map((b) => b.isbn).filter(Boolean))
+    const ids = new Set(existing.map((b) => b.id))
+    let list = skipDup ? books.filter((b) => !(b.isbn && isbns.has(b.isbn)) && !ids.has(b.id)) : books.map((b) => (ids.has(b.id) ? { ...b, id: undefined } : b))
+    const skipped = books.length - list.length
+    if (complete) {
+      const todo = list.filter((b) => b.isbn && (!b.title || !b.cover || !b.authors?.length))
+      setProgress({ done: 0, total: todo.length, label: 'Complément des fiches' })
+      let done = 0
+      await pool(todo, 4, async (b) => {
+        try {
+          const r = await lookupIsbn(b.isbn)
+          if (r) for (const [k, v] of Object.entries(r)) if (v && (!b[k] || (Array.isArray(b[k]) && !b[k].length))) b[k] = v
+        } catch { /* on garde la ligne telle quelle */ }
+        setProgress((p) => ({ ...p, done: ++done }))
+      })
+    }
+    list = list.filter((b) => b.title)
+    const saved = await addBooks(lib.id, list)
+    for (const b of saved) {
+      const f = files.get(b.id)
+      if (f) await db.files.put({ bookId: b.id, name: f.name, blob: f, size: f.size })
+    }
+    setProgress(null)
+    toast(`${saved.length} livre(s) importé(s)${skipped ? `, ${skipped} doublon(s) ignoré(s)` : ''}`)
+    notify({ title: `Import terminé : ${saved.length} livre(s)`, body: `Dans « ${lib.name} »${skipped ? ` · ${skipped} doublon(s) ignoré(s)` : ''}`, kind: 'info', link: '/' })
+  }
+
+  const runIsbnList = async () => {
+    const isbns = extractIsbns(isbnText)
+    if (!isbns.length) return toast('Aucun ISBN valide trouvé')
+    setIsbnOpen(false)
+    const existing = new Set((await liveBooks(lib.id)).map((b) => b.isbn))
+    const todo = skipDup ? isbns.filter((i) => !existing.has(i)) : isbns
+    const found = []
+    const missing = []
+    let done = 0
+    setProgress({ done: 0, total: todo.length, label: 'Recherche des ISBN' })
+    await pool(todo, 4, async (isbn) => {
+      try {
+        const r = await lookupIsbn(isbn)
+        r ? found.push(r) : missing.push(isbn)
+      } catch { missing.push(isbn) }
+      setProgress((p) => ({ ...p, done: ++done }))
+    })
+    await addBooks(lib.id, found)
+    setProgress(null)
+    setIsbnText(missing.length ? `ISBN non trouvés :\n${missing.join('\n')}` : '')
+    toast(`${found.length} livre(s) ajouté(s)${missing.length ? `, ${missing.length} introuvable(s)` : ''}${isbns.length - todo.length ? `, ${isbns.length - todo.length} déjà présent(s)` : ''}`)
+    if (missing.length) setIsbnOpen(true)
+  }
+
+  const restoreBackup = async (backup) => {
+    if (!confirm(`Restaurer ${backup.libraries.length} bibliothèque(s) et ${backup.books.length} livre(s) ? Les fiches les plus récentes sont conservées.`)) return
+    await db.transaction('rw', db.libraries, db.books, async () => {
+      for (const l of backup.libraries) {
+        const cur = await db.libraries.get(l.id)
+        if (!cur || (l.updatedAt || 0) > (cur.updatedAt || 0)) await db.libraries.put({ ...l, sync: cur?.sync || l.sync || null })
+      }
+      for (const b of backup.books) {
+        const cur = await db.books.get(b.id)
+        if (!cur || (b.updatedAt || 0) > (cur.updatedAt || 0)) await db.books.put(b)
+      }
+    })
+    toast('Sauvegarde restaurée')
+  }
+
+  // Les colonnes lu / note / dates exportées sont celles de l'utilisateur actuel.
+  const exportBooks = async () => {
+    const list = allLibs ? (await db.books.toArray()).filter((b) => !b.deleted) : await liveBooks(lib.id)
+    return list.map((b) => ({ ...b, ...myData(b) }))
+  }
+  const base = allLibs ? `bibliotheques_${stamp()}` : `${safe(lib.name)}_${stamp()}`
+  const exp = async (kind) => {
+    const books = await exportBooks()
+    if (!books.length && kind !== 'backup') return toast('Aucun livre à exporter')
+    if (kind === 'csv') download(`${base}.csv`, toCsv(booksToRows(books)), 'text/csv;charset=utf-8')
+    if (kind === 'xlsx') download(`${base}.xlsx`, await toSheet(booksToRows(books), 'xlsx'))
+    if (kind === 'ods') download(`${base}.ods`, await toSheet(booksToRows(books), 'ods'))
+    if (kind === 'bc') download(`${base}_book-catalogue.csv`, toCsv(booksToBookCatalogue(books)), 'text/csv;charset=utf-8')
+    if (kind === 'calibre') download(`${base}_calibre.csv`, toCsv(booksToCalibre(books)), 'text/csv;charset=utf-8')
+    if (kind === 'isbn') download(`${base}_isbn.txt`, books.map((b) => b.isbn).filter(Boolean).join('\n'), 'text/plain')
+    if (kind === 'sqlite') download(`${base}.db`, await toSqlite(books))
+    if (kind === 'json') download(`${base}.json`, JSON.stringify({ app: 'bibliotheque', version: 1, books }, null, 1), 'application/json')
+    if (kind === 'backup') {
+      const data = { app: 'bibliotheque', version: 1, savedAt: now(), libraries: (await db.libraries.toArray()).map(({ sync, ...l }) => l), books: await db.books.toArray() }
+      download(`sauvegarde_bibliotheque_${stamp()}.json`, JSON.stringify(data), 'application/json')
+    }
+    if (kind === 'ebooks') {
+      const withFiles = books.filter((b) => b.hasEbook)
+      if (!withFiles.length) return toast('Aucun ebook joint dans cette bibliothèque')
+      setProgress({ done: 0, total: 1, label: 'Préparation de l’archive' })
+      download(`${base}_ebooks.zip`, await ebooksZip(withFiles, (id) => db.files.get(id)))
+      setProgress(null)
+    }
+  }
+
+  return (
+    <Page title="Import / Export" sub={`Bibliothèque : ${lib.name}`}>
+      {progress && (
+        <Card pad>
+          <div style={{ marginBottom: 10 }}>{progress.label} · {progress.done}/{progress.total}</div>
+          <div className="progress"><div style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 100}%` }} /></div>
+        </Card>
+      )}
+
+      <Label>Importer</Label>
+      <Card>
+        <label className={`row with-icon${ro ? ' disabled' : ''}`} style={{ cursor: 'pointer' }}>
+          <div className="squircle" style={{ background: '#24a148' }}><Icon name="upload" /></div>
+          <div className="row-body">
+            <div className="row-title">Importer des fichiers</div>
+            <div className="row-sub">CSV, Excel (xlsx, xls, ods), Book Catalogue, Goodreads, Calibre (CSV ou metadata.db), base SQLite, sauvegarde JSON</div>
+          </div>
+          <HelpCsv />
+          <input type="file" hidden multiple accept=".csv,.tsv,.xlsx,.xls,.ods,.numbers,.json,.db,.sqlite,.sqlite3,.txt" onChange={(e) => { readFiles(e.target.files); e.target.value = '' }} />
+        </label>
+        <label className={`row with-icon${ro ? ' disabled' : ''}`} style={{ cursor: 'pointer' }}>
+          <div className="squircle" style={{ background: '#2d9cdb' }}><Icon name="book" /></div>
+          <div className="row-body">
+            <div className="row-title">Importer des ebooks en masse</div>
+            <div className="row-sub">EPUB (titre, auteur, ISBN et couverture lus automatiquement), PDF, MOBI, AZW3, CBZ…</div>
+          </div>
+          <HelpEbooks />
+          <input type="file" hidden multiple accept=".epub,.pdf,.mobi,.azw,.azw3,.fb2,.cbz,.cbr" onChange={(e) => { readFiles(e.target.files); e.target.value = '' }} />
+        </label>
+        <Row icon="scan" color="#f2994a" title="Liste d’ISBN" sub="Collez des ISBN-10 ou ISBN-13 (un par ligne, ou un fichier .txt) : les fiches et couvertures sont récupérées" end={<HelpIsbn />} onClick={() => setIsbnOpen(true)} disabled={ro} />
+      </Card>
+      <Card>
+        <Row icon="book" color="#c0841a" title="Depuis Calibre" sub="Comment exporter sa bibliothèque Calibre" end={<HelpCalibre />} />
+        <Row icon="key" color="#4f4f4f" title="Base SQLite" sub="Format de base attendu" end={<HelpSqlite />} />
+        <Row icon="library" color="#9b51e0" title="Depuis Book Catalogue" sub="Exporter depuis l’application d’origine" end={<HelpBookCatalogue />} />
+      </Card>
+      <Card>
+        <Row title="Ignorer les doublons" sub="Même ISBN déjà présent" end={<Switch checked={skipDup} onChange={setSkipDup} label="Ignorer les doublons" />} />
+        <Row title="Compléter les fiches en ligne" sub="Titre, auteurs et couverture via Google Books / Open Library" end={<Switch checked={complete} onChange={setComplete} label="Compléter" />} />
+      </Card>
+
+      <Label>Exporter</Label>
+      <Card>
+        <Row title="Toutes les bibliothèques" sub={allLibs ? `${libs.length} bibliothèques` : `Seulement « ${lib.name} »`} end={<Switch checked={allLibs} onChange={setAllLibs} label="Toutes les bibliothèques" />} />
+      </Card>
+      <Card>
+        <Row icon="file" color="#24a148" title="CSV" sub="Tableur universel" onClick={() => exp('csv')} />
+        <Row icon="grid" color="#1d6f42" title="Excel (.xlsx)" onClick={() => exp('xlsx')} />
+        <Row icon="grid" color="#2d9cdb" title="OpenDocument (.ods)" sub="LibreOffice" onClick={() => exp('ods')} />
+        <Row icon="library" color="#9b51e0" title="Format Book Catalogue (CSV)" sub="Pour revenir à l’application d’origine" onClick={() => exp('bc')} />
+        <Row icon="book" color="#c0841a" title="Calibre (CSV)" sub="Colonnes au format Calibre" onClick={() => exp('calibre')} />
+        <Row icon="scan" color="#f2994a" title="Liste d’ISBN (.txt)" sub="Dans Calibre : Ajouter des livres › Ajouter à partir des ISBN" onClick={() => exp('isbn')} />
+        <Row icon="key" color="#4f4f4f" title="Base de données SQLite (.db)" onClick={() => exp('sqlite')} />
+        <Row icon="file" color="#8e8e93" title="JSON" onClick={() => exp('json')} />
+        <Row icon="download" color="#2d9cdb" title="Ebooks joints (.zip)" onClick={() => exp('ebooks')} />
+      </Card>
+      <Label>Sauvegarde</Label>
+      <Card>
+        <Row icon="cloud" color="#3e7bfa" title="Sauvegarde complète" sub="Toutes les bibliothèques dans un fichier JSON, à restaurer via « Importer des fichiers »" end={<HelpBackup />} onClick={() => exp('backup')} />
+      </Card>
+
+      <Sheet open={!!pending} onClose={() => setPending(null)} title="Importer"
+        actions={<><button className="btn text" onClick={() => setPending(null)}>Annuler</button><button className="btn text" onClick={runImport}>Importer</button></>}>
+        {pending && (
+          <>
+            <div className="hint">{pending.books.length} livre(s) trouvé(s) dans {pending.label}, à ajouter dans « {lib.name} ».</div>
+            <div className="carousel" style={{ padding: '0 24px 12px' }}>
+              {pending.books.slice(0, 12).map((b, i) => (
+                <div key={i} className="book"><div className="book-title" style={{ marginTop: 0 }}>{b.title || b.isbn}</div><div className="book-author">{(b.authors || []).join(', ')}</div></div>
+              ))}
+            </div>
+          </>
+        )}
+      </Sheet>
+
+      <Sheet open={isbnOpen} onClose={() => setIsbnOpen(false)} title="Liste d’ISBN"
+        actions={<><button className="btn text" onClick={() => setIsbnOpen(false)}>Fermer</button><button className="btn text" onClick={runIsbnList}>Rechercher et ajouter</button></>}>
+        <div style={{ padding: '0 20px' }}>
+          <textarea className="input" style={{ minHeight: 180, borderRadius: 16, background: 'var(--bg)' }} placeholder={'9782070612758\n2-07-061275-1\n…'} value={isbnText} onChange={(e) => setIsbnText(e.target.value)} />
+          <div className="hint" style={{ padding: '8px 4px 0' }}>{extractIsbns(isbnText).length} ISBN valide(s) détecté(s)</div>
+        </div>
+      </Sheet>
+    </Page>
+  )
+}
+
+async function pool(items, n, fn) {
+  let i = 0
+  const worker = async () => { while (i < items.length) { const it = items[i++]; await fn(it) } }
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker))
+}
