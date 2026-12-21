@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Row, Spinner, Sheet, Field } from './Ui'
 import Icon from './Icon'
 import { getProvider } from '../sync/providers'
+import { tx } from '../i18n'
 
 // Folder browser for the connected cloud: navigate, create a folder, choose the location.
 // mode 'file': also lets you tap a .json file (to join a shared library).
@@ -11,7 +12,7 @@ export default function FolderPicker({ provider, creds, onPick, mode = 'folder',
   const [items, setItems] = useState(null)
   const [error, setError] = useState('')
   const [newOpen, setNewOpen] = useState(false)
-  const [newName, setNewName] = useState('Library')
+  const [newName, setNewName] = useState(tx("Library"))
   const current = trail[trail.length - 1]
 
   const load = async () => {
@@ -40,7 +41,7 @@ export default function FolderPicker({ provider, creds, onPick, mode = 'folder',
     } catch (e) { setError(e.message) }
   }
 
-  const shared = provider === 'onedrive' ? { id: '__shared', name: 'Shared with me' } : provider === 'gdrive' ? { id: 'shared', name: 'Shared with me' } : null
+  const shared = provider === 'onedrive' ? { id: '__shared', name: tx("Shared with me") } : provider === 'gdrive' ? { id: 'shared', name: tx("Shared with me") } : null
 
   return (
     <div>
@@ -56,24 +57,24 @@ export default function FolderPicker({ provider, creds, onPick, mode = 'folder',
         {trail.length === 1 && shared && <Row icon="users" color="#8e8e93" title={shared.name} chevron onClick={() => setTrail([...trail, shared])} />}
         {items === null ? <Spinner /> : items.map((it) => (
           <Row key={it.id || it.path} icon={it.isFolder ? 'folder' : 'file'} color={it.isFolder ? '#f2b33d' : '#8e8e93'} title={it.name}
-            sub={!it.isFolder && fileName && it.name === fileName ? 'Library file' : undefined}
+            sub={!it.isFolder && fileName && it.name === fileName ? tx("Library file") : undefined}
             chevron={it.isFolder}
             onClick={() => (it.isFolder ? setTrail([...trail, it]) : onPick({ folder: current, file: it }))} />
         ))}
-        {items && !items.length && !error && <div className="hint" style={{ paddingTop: 14 }}>Empty folder</div>}
+        {items && !items.length && !error && <div className="hint" style={{ paddingTop: 14 }}>{tx("Empty folder")}</div>}
         {error && <div className="hint" style={{ paddingTop: 14, color: 'var(--danger)' }}>{error}</div>}
       </div>
       <div className="btn-row" style={{ justifyContent: 'space-between' }}>
         {current.id !== '__shared' && current.id !== 'shared' ? (
-          <button className="btn" onClick={() => setNewOpen(true)}><Icon name="folderPlus" size={20} /> New folder</button>
+          <button className="btn" onClick={() => setNewOpen(true)}><Icon name="folderPlus" size={20} /> {tx("New folder")}</button>
         ) : <span />}
         {mode === 'folder' && current.id !== '__shared' && current.id !== 'shared' && (
-          <button className="btn primary" onClick={() => onPick({ folder: current })}><Icon name="check" size={20} /> Choose “{current.name}”</button>
+          <button className="btn primary" onClick={() => onPick({ folder: current })}><Icon name="check" size={20} /> {tx("Choose “")}{current.name}”</button>
         )}
       </div>
-      <Sheet open={newOpen} onClose={() => setNewOpen(false)} title="New folder"
-        actions={<><button className="btn text" onClick={() => setNewOpen(false)}>Cancel</button><button className="btn text" onClick={create} disabled={!newName.trim()}>Create</button></>}>
-        <div style={{ padding: '0 8px' }}><Field label="Folder name" value={newName} onChange={setNewName} autoFocus /></div>
+      <Sheet open={newOpen} onClose={() => setNewOpen(false)} title={tx("New folder")}
+        actions={<><button className="btn text" onClick={() => setNewOpen(false)}>{tx("Cancel")}</button><button className="btn text" onClick={create} disabled={!newName.trim()}>{tx("Create")}</button></>}>
+        <div style={{ padding: '0 8px' }}><Field label={tx("Folder name")} value={newName} onChange={setNewName} autoFocus /></div>
       </Sheet>
     </div>
   )

@@ -10,3 +10,4 @@
 - [[Publisher cloud sign in|Publisher-cloud-sign-in]]
 - [[Register the app with Google|Register-the-app-with-Google]]
 - [[Releases|Releases]]
+- [[Translations|Translations]]

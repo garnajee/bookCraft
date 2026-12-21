@@ -76,6 +76,11 @@ Changes are merged book by book (the most recent wins); read status and ratings 
 Pushing a `v1.2.3` tag builds the signed APK (attached to a GitHub release) and the Docker image
 `ghcr.io/garnajee/bookcraft:1.2.3` automatically. See [docs/releases.md](docs/releases.md).
 
+## Languages
+
+English and French (Settings › Language, system language by default). Texts are in `locales/en-US.json` and
+`locales/fr-FR.json`; see [docs/translations.md](docs/translations.md).
+
 ## Notifications
 
 `node scripts/notify.mjs send "Title" "Message"` publishes a signed message to every app; new GitHub releases are

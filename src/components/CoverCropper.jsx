@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import Icon from './Icon'
 import { pushBackHandler } from '../platform'
 import { compressImage } from '../covers'
+import { tx } from '../i18n'
 
 // Cover photo cropping, like apps that scan paper pages to PDF:
 // automatic detection of the 4 corners, draggable corners with a magnifier, then perspective correction.
@@ -249,7 +250,7 @@ export default function CoverCropper({ file, onDone, onCancel }) {
   const dragged = drag >= 0 && pts ? pts[drag] : null
   return createPortal(
     <div className="crop-screen">
-      <div className="crop-hint">{drag >= 0 ? 'Place the corner exactly on the corner of the book' : 'Corners detected automatically: move them if needed'}</div>
+      <div className="crop-hint">{drag >= 0 ? tx("Place the corner exactly on the corner of the book") : tx("Corners detected automatically: move them if needed")}</div>
       <div className="crop-stage" ref={stage} onPointerMove={move} onPointerUp={() => setDrag(-1)} onPointerCancel={() => setDrag(-1)}>
         {!src && <div className="spinner" style={{ marginTop: '40vh' }} />}
         <canvas className="photo" ref={photo} />
@@ -266,11 +267,11 @@ export default function CoverCropper({ file, onDone, onCancel }) {
         {dragged && <canvas className="crop-loupe" ref={loupe} style={{ left: Math.max(4, dragged[0] - 55), top: Math.max(4, dragged[1] - 150) }} />}
       </div>
       <div className="crop-bar">
-        <button onClick={onCancel}><Icon name="close" />Cancel</button>
-        <button onClick={() => src && setQuad(detectCorners(src))}><Icon name="bolt" />Auto</button>
-        <button onClick={() => src && setQuad([[0, 0], [src.width, 0], [src.width, src.height], [0, src.height]])}><Icon name="image" />Full</button>
-        <button onClick={() => src && rotate()}><Icon name="refresh" />Rotate</button>
-        <button className="primary" disabled={!quad || busy} onClick={done}><Icon name="check" size={20} />{busy ? '…' : 'Apply'}</button>
+        <button onClick={onCancel}><Icon name="close" />{tx("Cancel")}</button>
+        <button onClick={() => src && setQuad(detectCorners(src))}><Icon name="bolt" />{tx("Auto")}</button>
+        <button onClick={() => src && setQuad([[0, 0], [src.width, 0], [src.width, src.height], [0, src.height]])}><Icon name="image" />{tx("Full")}</button>
+        <button onClick={() => src && rotate()}><Icon name="refresh" />{tx("Rotate")}</button>
+        <button className="primary" disabled={!quad || busy} onClick={done}><Icon name="check" size={20} />{busy ? '…' : tx("Apply")}</button>
       </div>
     </div>,
     document.body,

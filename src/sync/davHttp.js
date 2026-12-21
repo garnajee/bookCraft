@@ -5,6 +5,7 @@
 import { registerPlugin } from '@capacitor/core'
 import { isNative } from '../platform'
 import { cfg } from '../config'
+import { tx } from '../i18n'
 
 const DavHttp = registerPlugin('DavHttp')
 
@@ -39,9 +40,9 @@ export class DavNetworkError extends Error {
   constructor(kind, url) {
     const host = (() => { try { return new URL(url).host } catch { return url } })()
     const msg = {
-      mixed: `This page is served over https, so the browser refuses to talk to http://${host}. Use the https:// address of your server.`,
-      cors: `The server ${host} answers but does not allow web pages to read it (CORS). Use the Android app, the Docker relay (DAV_PROXY_TARGET), or allow this site in Nextcloud (see the help).`,
-      unreachable: `The server ${host} cannot be reached. Check the address (and that it is reachable from this device).`,
+      mixed: tx("This page is served over https, so the browser refuses to talk to http://{0}. Use the https:// address of your server.", [host]),
+      cors: tx("The server {0} answers but does not allow web pages to read it (CORS). Use the Android app, the Docker relay (DAV_PROXY_TARGET), or allow this site in Nextcloud (see the help).", [host]),
+      unreachable: tx("The server {0} cannot be reached. Check the address (and that it is reachable from this device).", [host]),
     }[kind]
     super(msg)
     this.kind = kind

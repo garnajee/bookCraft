@@ -5,6 +5,7 @@ import { db, now, EMPTY_BOOK, memberEntry } from '../db'
 import { me } from '../profile'
 import { getProvider, isConnected } from './providers'
 import { notify } from '../notifications'
+import { tx } from '../i18n'
 
 export const syncFileName = (lib) => `bibliotheque-${lib.id.slice(0, 8)}.json.gz`
 
@@ -71,7 +72,7 @@ export async function syncLibrary(libId) {
   if (!lib?.sync?.provider) return { skipped: true }
   const s = lib.sync
   if (!s.creds && !isConnected(s.provider)) {
-    setStatus(libId, { state: 'auth', message: 'Cloud account disconnected' })
+    setStatus(libId, { state: 'auth', message: tx("Cloud account disconnected") })
     return { skipped: true }
   }
   setStatus(libId, { state: 'syncing' })
@@ -113,7 +114,7 @@ export async function syncLibrary(libId) {
         })
         const added = merged.filter((b) => !before.has(b.id) && !b.deleted).length
         if (added && current.sync.lastSync) {
-          notify({ title: `${added} new book(s) in “${meta.name}”`, body: 'Added from another device or by a member.', kind: 'sync', link: '/' })
+          notify({ title: tx("{0} new book(s) in “{1}”", [added, meta.name]), body: tx("Added from another device or by a member."), kind: 'sync', link: '/' })
         }
         result = { pulled: added, total: merged.filter((b) => !b.deleted).length }
         break
@@ -122,12 +123,12 @@ export async function syncLibrary(libId) {
         throw e
       }
     }
-    setStatus(libId, { state: 'ok', message: 'Synced' })
+    setStatus(libId, { state: 'ok', message: tx("Synced") })
     return result
   } catch (e) {
     console.error(e)
     setStatus(libId, { state: e.auth ? 'auth' : 'error', message: e.message })
-    if (e.auth) notify({ id: `auth:${libId}:${new Date().toDateString()}`, title: 'Cloud sign-in needed again', body: `The library “${lib.name}” can no longer sync: reconnect your account in Settings.`, kind: 'error', link: '/settings' })
+    if (e.auth) notify({ id: `auth:${libId}:${new Date().toDateString()}`, title: tx("Cloud sign-in needed again"), body: tx("The library “{0}” can no longer sync: reconnect your account in Settings.", [lib.name]), kind: 'error', link: '/settings' })
     throw e
   }
 }

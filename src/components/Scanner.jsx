@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { cleanIsbn, isValidIsbn, to13 } from '../isbn'
 import { isNative } from '../platform'
 import Icon from './Icon'
+import { tx } from '../i18n'
 
 // Barcode reading, as fast as possible:
 //  - Android app: native Google ML Kit reader (native camera, ~30 analyses per second);
@@ -89,7 +90,7 @@ function NativeScanner({ onIsbn, paused, onClose, footer }) {
   const pausedRef = useRef(paused)
   pausedRef.current = paused
   const found = useConfirm(onIsbn, pausedRef)
-  const [msg, setMsg] = useState('Place the barcode inside the frame')
+  const [msg, setMsg] = useState(tx("Place the barcode inside the frame"))
 
   useEffect(() => {
     if (paused) return
@@ -99,13 +100,13 @@ function NativeScanner({ onIsbn, paused, onClose, footer }) {
       const { BarcodeScanner, BarcodeFormat } = await import('@capacitor-mlkit/barcode-scanning')
       api = BarcodeScanner
       const perm = await BarcodeScanner.requestPermissions()
-      if (perm.camera !== 'granted' && perm.camera !== 'limited') { setMsg('Camera access denied'); return }
+      if (perm.camera !== 'granted' && perm.camera !== 'limited') { setMsg(tx("Camera access denied")); return }
       if (cancelled) return
       document.documentElement.classList.add('native-scan')
       await BarcodeScanner.addListener('barcodesScanned', (e) => { for (const b of e.barcodes) found(b.rawValue || b.displayValue) })
       await BarcodeScanner.startScan({ formats: [BarcodeFormat.Ean13, BarcodeFormat.Ean8, BarcodeFormat.UpcA, BarcodeFormat.UpcE] })
       if (cancelled) { BarcodeScanner.stopScan(); BarcodeScanner.removeAllListeners() }
-    })().catch((e) => setMsg(`Camera unavailable: ${e.message}`))
+    })().catch((e) => setMsg(tx("Camera unavailable: {0}", [e.message])))
     return () => {
       cancelled = true
       document.documentElement.classList.remove('native-scan')
@@ -119,7 +120,7 @@ function NativeScanner({ onIsbn, paused, onClose, footer }) {
   return createPortal(
     <div className="native-scan-overlay">
       <div className="ns-top">
-        <button className="icon-btn" aria-label="Close the scanner" onClick={onClose}><Icon name="close" /></button>
+        <button className="icon-btn" aria-label={tx("Close the scanner")} onClick={onClose}><Icon name="close" /></button>
       </div>
       <div className="ns-frame"><div className="laser" /></div>
       <div className="ns-msg">{msg}</div>
@@ -132,7 +133,7 @@ function NativeScanner({ onIsbn, paused, onClose, footer }) {
 // ---------- Navigateur ----------
 function WebScanner({ onIsbn, paused }) {
   const video = useRef(null)
-  const [msg, setMsg] = useState('Opening the camera…')
+  const [msg, setMsg] = useState(tx("Opening the camera…"))
   const pausedRef = useRef(paused)
   pausedRef.current = paused
   const found = useConfirm(onIsbn, pausedRef)
@@ -143,7 +144,7 @@ function WebScanner({ onIsbn, paused }) {
     let handle
     ;(async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setMsg(window.isSecureContext ? 'Camera not supported: use “Photo”' : 'The camera requires an https:// address: use “Photo”')
+        setMsg(window.isSecureContext ? tx("Camera not supported: use “Photo”") : tx("The camera requires an https:// address: use “Photo”"))
         return
       }
       const decoderP = makeDecoder() // prepared while the camera opens
@@ -152,7 +153,7 @@ function WebScanner({ onIsbn, paused }) {
           video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, focusMode: { ideal: 'continuous' } }, audio: false,
         })
       } catch (e) {
-        if (!cancelled) setMsg(e.name === 'NotAllowedError' ? 'Camera access denied' : 'Camera unavailable: use “Photo” or the ISBN')
+        if (!cancelled) setMsg(e.name === 'NotAllowedError' ? tx("Camera access denied") : tx("Camera unavailable: use “Photo” or the ISBN"))
         return
       }
       if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return }
@@ -160,7 +161,7 @@ function WebScanner({ onIsbn, paused }) {
       v.srcObject = stream
       try { await v.play() } catch { /* autoplay takes over */ }
       const decode = await decoderP
-      setMsg('Place the barcode inside the frame')
+      setMsg(tx("Place the barcode inside the frame"))
       // Central band (where the frame is), reduced to 960 px wide at most.
       const canvas = document.createElement('canvas')
       const ctx = canvas.getContext('2d', { willReadFrequently: true })

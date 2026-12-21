@@ -11,6 +11,7 @@
 | For the publisher: built-in OneDrive / Google Drive / Dropbox sign-in | [publisher.md](publisher.md) |
 | Step by step: register the app with Google | [google.md](google.md) |
 | Releases: automatic Android APK and Docker image (GitHub Actions) | [releases.md](releases.md) |
+| Languages (English / French) and translation files | [translations.md](translations.md) |
 
 In the app, the **(i)** buttons show a summary of these pages with a link to the full page
 (address set by `VITE_DOCS_URL` / `DOCS_URL`, by default `https://github.com/garnajee/bookCraft/blob/main`).

@@ -3,8 +3,9 @@
 // share(folder, file, who, role), account(), plus resolve(location) for a follower.
 import { accessToken, getToken, setToken } from './oauth'
 import { davFetch } from './davHttp'
+import { tx } from '../i18n'
 
-export class Conflict extends Error { constructor() { super('Conflict: file changed elsewhere'); this.conflict = true } }
+export class Conflict extends Error { constructor() { super(tx("Conflict: file changed elsewhere")); this.conflict = true } }
 
 export const PROVIDER_INFO = {
   webdav: { label: 'WebDAV / Nextcloud', color: '#0082c9', short: 'DAV' },
@@ -26,7 +27,7 @@ export function setDavAccount(acc) {
 
 function webdav(creds) {
   const c = creds || getDavAccount()
-  if (!c?.url) throw Object.assign(new Error('WebDAV account not configured'), { auth: true, provider: 'webdav' })
+  if (!c?.url) throw Object.assign(new Error(tx("WebDAV account not configured")), { auth: true, provider: 'webdav' })
   const base = c.url.endsWith('/') ? c.url : c.url + '/'
   const baseUrl = new URL(base)
   const auth = 'Basic ' + btoa(unescape(encodeURIComponent(`${c.user || ''}:${c.password || ''}`)))
@@ -37,15 +38,15 @@ function webdav(creds) {
   return {
     id: 'webdav',
     async account() { return { name: c.user || baseUrl.host, detail: baseUrl.host } },
-    root() { return { path: '', name: 'Root' } },
+    root() { return { path: '', name: tx("Root") } },
     async list(folder) {
       const r = await req(enc(folder.path), {
         method: 'PROPFIND',
         headers: { Depth: '1', 'Content-Type': 'application/xml' },
         body: '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/><d:getlastmodified/></d:prop></d:propfind>',
       })
-      if (r.status === 401) throw Object.assign(new Error('WebDAV credentials refused'), { auth: true, provider: 'webdav' })
-      if (!r.ok && r.status !== 207) throw new Error(`WebDAV: error ${r.status}`)
+      if (r.status === 401) throw Object.assign(new Error(tx("WebDAV credentials refused")), { auth: true, provider: 'webdav' })
+      if (!r.ok && r.status !== 207) throw new Error(tx('WebDAV: error {0}', [r.status]))
       const xml = new DOMParser().parseFromString(await r.text(), 'application/xml')
       const out = []
       for (const resp of xml.getElementsByTagNameNS('DAV:', 'response')) {
@@ -61,7 +62,7 @@ function webdav(creds) {
     async mkdir(folder, name) {
       const path = (folder.path ? folder.path + '/' : '') + name
       const r = await req(enc(path) + '/', { method: 'MKCOL' })
-      if (!r.ok && r.status !== 405) throw new Error(`Could not create the folder (${r.status})`)
+      if (!r.ok && r.status !== 405) throw new Error(tx("Could not create the folder ({0})", [r.status]))
       return { path, name }
     },
     async findFile(folder, name) {
@@ -72,7 +73,7 @@ function webdav(creds) {
     async read(file) {
       const r = await req(enc(file.path), { method: 'GET', headers: { 'Cache-Control': 'no-cache' } })
       if (r.status === 404) return null
-      if (!r.ok) throw new Error(`Could not read (${r.status})`)
+      if (!r.ok) throw new Error(tx("Could not read ({0})", [r.status]))
       return { bytes: new Uint8Array(await r.arrayBuffer()), etag: r.headers.get('ETag') || '' }
     },
     async write(folder, name, data, { file, etag } = {}) {
@@ -81,7 +82,7 @@ function webdav(creds) {
       if (etag) headers['If-Match'] = etag
       const r = await req(enc(path), { method: 'PUT', headers, body: data })
       if (r.status === 412) throw new Conflict()
-      if (!r.ok) throw new Error(`Could not write (${r.status})`)
+      if (!r.ok) throw new Error(tx("Could not write ({0})", [r.status]))
       return { file: { path, name }, etag: r.headers.get('ETag') || '' }
     },
     // Nextcloud sharing (OCS API): with a user, or an editable public link.
@@ -94,7 +95,7 @@ function webdav(creds) {
       const url = `${server}/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json`
       const r = await davFetch(url, { method: 'POST', headers: { Authorization: auth, 'OCS-APIRequest': 'true' }, body })
       const j = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(j?.ocs?.meta?.message || `Sharing refused (${r.status})`)
+      if (!r.ok) throw new Error(j?.ocs?.meta?.message || tx("Sharing refused ({0})", [r.status]))
       // A public link must allow writing too.
       if (!who && role !== 'read' && j.ocs?.data?.id) {
         await davFetch(`${server}/ocs/v2.php/apps/files_sharing/api/v1/shares/${j.ocs.data.id}?format=json`, {
@@ -117,7 +118,7 @@ function onedrive() {
   const call = async (url, opts = {}) => {
     const t = await accessToken('onedrive')
     const r = await fetch(url.startsWith('http') ? url : GRAPH + url, { ...opts, headers: { Authorization: `Bearer ${t}`, ...(opts.headers || {}) } })
-    if (r.status === 401) { setToken('onedrive', null); throw Object.assign(new Error('OneDrive session expired'), { auth: true, provider: 'onedrive' }) }
+    if (r.status === 401) { setToken('onedrive', null); throw Object.assign(new Error(tx("OneDrive session expired")), { auth: true, provider: 'onedrive' }) }
     if (r.status === 412) throw new Conflict()
     return r
   }
@@ -135,7 +136,7 @@ function onedrive() {
       const out = []
       while (url) {
         const r = await call(url)
-        if (!r.ok) throw new Error(`OneDrive: error ${r.status}`)
+        if (!r.ok) throw new Error(tx('OneDrive: error {0}', [r.status]))
         const j = await r.json()
         for (const it of j.value) {
           const ref = toRef(it)
@@ -156,7 +157,7 @@ function onedrive() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, folder: {}, '@microsoft.graph.conflictBehavior': 'rename' }),
       })
-      if (!r.ok) throw new Error(`Could not create the folder (${r.status})`)
+      if (!r.ok) throw new Error(tx("Could not create the folder ({0})", [r.status]))
       return toRef(await r.json())
     },
     async findFile(folder, name) {
@@ -168,10 +169,10 @@ function onedrive() {
     async read(file) {
       const meta = await call(itemUrl(file))
       if (meta.status === 404) return null
-      if (!meta.ok) throw new Error(`OneDrive: could not read (${meta.status})`)
+      if (!meta.ok) throw new Error(tx("OneDrive: could not read ({0})", [meta.status]))
       const m = await meta.json()
       const r = await call(`${itemUrl(file)}/content`)
-      if (!r.ok) throw new Error(`OneDrive: could not read (${r.status})`)
+      if (!r.ok) throw new Error(tx("OneDrive: could not read ({0})", [r.status]))
       return { bytes: new Uint8Array(await r.arrayBuffer()), etag: m.eTag }
     },
     async write(folder, name, data, { file, etag } = {}) {
@@ -179,17 +180,17 @@ function onedrive() {
       const headers = { 'Content-Type': 'application/octet-stream' }
       if (etag) headers['If-Match'] = etag
       const r = await call(url, { method: 'PUT', headers, body: data })
-      if (!r.ok) throw new Error(`OneDrive: could not write (${r.status})`)
+      if (!r.ok) throw new Error(tx("OneDrive: could not write ({0})", [r.status]))
       const it = await r.json()
       return { file: { ...toRef(it), driveId: it.parentReference?.driveId }, etag: it.eTag }
     },
     async share(folder, _file, who, role) {
       const r = await call(`${itemUrl(folder)}/invite`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recipients: [{ email: who }], roles: [role === 'read' ? 'read' : 'write'], requireSignIn: true, sendInvitation: true, message: 'I’m sharing my library with you.' }),
+        body: JSON.stringify({ recipients: [{ email: who }], roles: [role === 'read' ? 'read' : 'write'], requireSignIn: true, sendInvitation: true, message: tx("I’m sharing my library with you.") }),
       })
       const j = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(j.error?.message || `Sharing refused (${r.status})`)
+      if (!r.ok) throw new Error(j.error?.message || tx("Sharing refused ({0})", [r.status]))
       return { permissionId: j.value?.[0]?.id || '' }
     },
     async unshare(folder, permissionId) {
@@ -204,7 +205,7 @@ function gdrive() {
   const call = async (url, opts = {}) => {
     const t = await accessToken('gdrive')
     const r = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${t}`, ...(opts.headers || {}) } })
-    if (r.status === 401) { setToken('gdrive', null); throw Object.assign(new Error('Google session expired'), { auth: true, provider: 'gdrive' }) }
+    if (r.status === 401) { setToken('gdrive', null); throw Object.assign(new Error(tx("Google session expired")), { auth: true, provider: 'gdrive' }) }
     return r
   }
   const FOLDER = 'application/vnd.google-apps.folder'
@@ -214,17 +215,17 @@ function gdrive() {
       const j = await (await call(`${GD}/about?fields=user`)).json()
       return { name: j.user?.displayName, detail: j.user?.emailAddress }
     },
-    root() { return { id: 'root', name: 'My Drive' } },
+    root() { return { id: 'root', name: tx("My Drive") } },
     async list(folder) {
       const q = folder.id === 'shared' ? 'sharedWithMe and trashed=false' : `'${folder.id}' in parents and trashed=false`
       const r = await call(`${GD}/files?q=${encodeURIComponent(q)}&pageSize=200&fields=files(id,name,mimeType,version)&orderBy=folder,name&supportsAllDrives=true&includeItemsFromAllDrives=true`)
-      if (!r.ok) throw new Error(`Google Drive: error ${r.status}`)
+      if (!r.ok) throw new Error(tx("Google Drive: error {0}", [r.status]))
       const j = await r.json()
       return j.files.map((f) => ({ id: f.id, name: f.name, isFolder: f.mimeType === FOLDER, etag: f.version }))
     },
     async mkdir(folder, name) {
       const r = await call(`${GD}/files?fields=id,name`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, mimeType: FOLDER, parents: [folder.id] }) })
-      if (!r.ok) throw new Error(`Could not create the folder (${r.status})`)
+      if (!r.ok) throw new Error(tx("Could not create the folder ({0})", [r.status]))
       return { ...(await r.json()), isFolder: true }
     },
     async findFile(folder, name) {
@@ -235,7 +236,7 @@ function gdrive() {
     async read(file) {
       const meta = await call(`${GD}/files/${file.id}?fields=version&supportsAllDrives=true`)
       if (meta.status === 404) return null
-      if (!meta.ok) throw new Error(`Google Drive: could not read (${meta.status})`)
+      if (!meta.ok) throw new Error(tx("Google Drive: could not read ({0})", [meta.status]))
       const { version } = await meta.json()
       const r = await call(`${GD}/files/${file.id}?alt=media&supportsAllDrives=true`)
       return { bytes: new Uint8Array(await r.arrayBuffer()), etag: version }
@@ -253,7 +254,7 @@ function gdrive() {
         ? `https://www.googleapis.com/upload/drive/v3/files/${file.id}?uploadType=multipart&fields=id,name,version&supportsAllDrives=true`
         : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,version`
       const r = await call(url, { method: file?.id ? 'PATCH' : 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body })
-      if (!r.ok) throw new Error(`Google Drive: could not write (${r.status})`)
+      if (!r.ok) throw new Error(tx("Google Drive: could not write ({0})", [r.status]))
       const j = await r.json()
       return { file: { id: j.id, name: j.name }, etag: j.version }
     },
@@ -263,7 +264,7 @@ function gdrive() {
         body: JSON.stringify({ type: 'user', role: role === 'read' ? 'reader' : 'writer', emailAddress: who }),
       })
       const j = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(j.error?.message || `Sharing refused (${r.status})`)
+      if (!r.ok) throw new Error(j.error?.message || tx("Sharing refused ({0})", [r.status]))
       return { permissionId: j.id }
     },
     async unshare(folder, permissionId) {
@@ -277,13 +278,13 @@ function dropbox() {
   const call = async (url, opts = {}) => {
     const t = await accessToken('dropbox')
     const r = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${t}`, ...(opts.headers || {}) } })
-    if (r.status === 401) { setToken('dropbox', null); throw Object.assign(new Error('Dropbox session expired'), { auth: true, provider: 'dropbox' }) }
+    if (r.status === 401) { setToken('dropbox', null); throw Object.assign(new Error(tx("Dropbox session expired")), { auth: true, provider: 'dropbox' }) }
     return r
   }
   const rpc = async (ep, args) => {
     const r = await call(`https://api.dropboxapi.com/2/${ep}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(args) })
     const j = await r.json().catch(() => ({}))
-    if (!r.ok) throw Object.assign(new Error(j.error_summary || `Dropbox: error ${r.status}`), { data: j, status: r.status })
+    if (!r.ok) throw Object.assign(new Error(j.error_summary || tx('Dropbox: error {0}', [r.status])), { data: j, status: r.status })
     return j
   }
   const hdr = (o) => JSON.stringify(o).replace(/[\u007f-￿]/g, (c) => '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4))
@@ -313,7 +314,7 @@ function dropbox() {
     async read(file) {
       const r = await call('https://content.dropboxapi.com/2/files/download', { method: 'POST', headers: { 'Dropbox-API-Arg': hdr({ path: file.path }) } })
       if (r.status === 409) return null
-      if (!r.ok) throw new Error(`Dropbox: could not read (${r.status})`)
+      if (!r.ok) throw new Error(tx("Dropbox: could not read ({0})", [r.status]))
       const meta = JSON.parse(r.headers.get('Dropbox-API-Result') || '{}')
       return { bytes: new Uint8Array(await r.arrayBuffer()), etag: meta.rev }
     },
@@ -324,7 +325,7 @@ function dropbox() {
         method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': hdr({ path, mode, mute: true }) }, body: data,
       })
       if (r.status === 409) throw new Conflict()
-      if (!r.ok) throw new Error(`Dropbox: could not write (${r.status})`)
+      if (!r.ok) throw new Error(tx("Dropbox: could not write ({0})", [r.status]))
       const j = await r.json()
       return { file: { path: j.path_display, name: j.name }, etag: j.rev }
     },
@@ -351,7 +352,7 @@ export function getProvider(id, creds) {
   if (id === 'onedrive') return onedrive()
   if (id === 'gdrive') return gdrive()
   if (id === 'dropbox') return dropbox()
-  throw new Error('Unknown provider')
+  throw new Error(tx("Unknown provider"))
 }
 
 export function isConnected(id) {

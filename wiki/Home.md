@@ -15,6 +15,7 @@ covers, trending books, import/export, free sync to your own cloud and shared li
 - [[Register the app with Google|Register-the-app-with-Google]]
 - [[Notifications]]: send a signed message, automatic new-version notice
 - [[Releases]]: automatic Android APK and Docker image (GitHub Actions)
+- [[Translations]]: English / French, translation files
 
 ## Install
 - Website: `npm install && npm run build`, then serve `dist/` (e.g. `npx serve -s dist`)

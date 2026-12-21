@@ -4,6 +4,7 @@
 //  - Android app: built-in browser tab (Custom Tab), then back to the app through a deep link.
 import { cfg } from '../config'
 import { isNative, postForm } from '../platform'
+import { tx } from '../i18n'
 
 const TOKENS = 'biblio.tokens'
 const PENDING = 'biblio.oauth.pending'
@@ -124,7 +125,7 @@ export async function startOAuth(provider) {
         setTimeout(() => {
           if (!waiting) return
           if (getToken(provider) && !localStorage.getItem(PENDING)) waiting.resolve(provider)
-          else waiting.reject(new Error('Sign-in cancelled'))
+          else waiting.reject(new Error(tx("Sign-in cancelled")))
           waiting = null
         }, 400)
       }
@@ -135,7 +136,7 @@ export async function startOAuth(provider) {
 // Messages from the sign-in window (website).
 window.addEventListener('message', (e) => {
   if (e.origin !== window.location.origin || e.data?.type !== 'biblio-oauth' || !waiting) return
-  e.data.ok ? waiting.resolve(e.data.provider) : waiting.reject(new Error(e.data.error || 'Sign-in refused'))
+  e.data.ok ? waiting.resolve(e.data.provider) : waiting.reject(new Error(e.data.error || tx("Sign-in refused")))
   waiting = null
 })
 
@@ -158,11 +159,11 @@ export async function initNativeOAuth() {
 // Finishes sign-in: exchanges the code for a token (in the sign-in window, or in the app).
 export async function finishOAuth(fromUrl = window.location.href) {
   const pending = JSON.parse(localStorage.getItem(PENDING) || 'null')
-  if (!pending) throw new Error('No sign-in in progress.')
+  if (!pending) throw new Error(tx("No sign-in in progress."))
   const u = new URL(fromUrl.replace(/^([a-z.]+):\/(?!\/)/, '$1://x/'))
   const q = new URLSearchParams(u.search)
   const h = new URLSearchParams(u.hash.replace(/^#/, ''))
-  if ((q.get('state') || h.get('state')) !== pending.state) throw new Error('Unexpected sign-in response.')
+  if ((q.get('state') || h.get('state')) !== pending.state) throw new Error(tx("Unexpected sign-in response."))
   const err = q.get('error_description') || q.get('error') || h.get('error')
   if (err) throw new Error(err)
   if (h.get('access_token')) {
@@ -177,14 +178,14 @@ export async function finishOAuth(fromUrl = window.location.href) {
   }
   if (pending.provider === 'onedrive') body.scope = p.scope
   const r = await postForm(p.token, body)
-  if (!r.ok) throw new Error(r.data?.error_description || r.data?.error || 'Sign-in failed')
+  if (!r.ok) throw new Error(r.data?.error_description || r.data?.error || tx("Sign-in failed"))
   setToken(pending.provider, { access: r.data.access_token, refresh: r.data.refresh_token, expires: Date.now() + ((r.data.expires_in || 3600) - 60) * 1000 })
   localStorage.removeItem(PENDING)
   return pending
 }
 
 export class AuthNeeded extends Error {
-  constructor(provider) { super('Sign-in needed again'); this.provider = provider; this.auth = true }
+  constructor(provider) { super(tx("Sign-in needed again")); this.provider = provider; this.auth = true }
 }
 
 // Valid token, refreshed automatically.

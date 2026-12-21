@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { olCoverByIsbn } from '../api/books'
 import { getCover, cachedCover, peekCover, warmCovers } from '../covers'
+import { tx } from '../i18n'
 
 const GRADS = [
   ['#3e7bfa', '#6aa1ff'], ['#f2994a', '#f6c26b'], ['#27ae60', '#6fcf97'], ['#9b51e0', '#c38cf0'],
@@ -36,7 +37,7 @@ function DirectCover({ book, badge, badgeLeft, badgeOk, eager }) {
     <div className="cover">
       {!loaded && (src ? <div className="cover-loading" /> : (
         <div className="cover-ph" style={{ background: `linear-gradient(160deg, ${a}, ${b})` }}>
-          <div className="t">{book.title || 'Untitled'}</div>
+          <div className="t">{book.title || tx("Untitled")}</div>
           <div className="a">{(book.authors || [])[0] || ''}</div>
         </div>
       ))}
@@ -104,7 +105,7 @@ function CachedCover({ book, badge, badgeLeft, badgeOk, eager }) {
         <div className="cover-loading" />
       ) : (
         <div className="cover-ph" style={{ background: `linear-gradient(160deg, ${a}, ${b})` }}>
-          <div className="t">{book.title || 'Untitled'}</div>
+          <div className="t">{book.title || tx("Untitled")}</div>
           <div className="a">{(book.authors || [])[0] || ''}</div>
         </div>
       )}
@@ -118,7 +119,7 @@ export function BookTile({ book, onClick, badge, badgeLeft, badgeOk, direct }) {
   return (
     <div className="book" onClick={onClick} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onClick?.()}>
       <Cover book={book} badge={badge} badgeLeft={badgeLeft} badgeOk={badgeOk} direct={direct} />
-      <div className="book-title">{book.title || 'Untitled'}</div>
+      <div className="book-title">{book.title || tx("Untitled")}</div>
       <div className="book-author">{(book.authors || []).join(', ')}</div>
     </div>
   )

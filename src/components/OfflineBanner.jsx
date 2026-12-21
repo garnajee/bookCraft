@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useToast } from './Ui'
+import { tx } from '../i18n'
 
 export function useOnline() {
   const [on, setOn] = useState(navigator.onLine)
@@ -22,7 +23,7 @@ export default function OfflineBanner() {
   useEffect(() => {
     if (!online) { setWasOffline(true); return }
     setDismissed(false)
-    if (wasOffline) { toast('Connection restored'); setWasOffline(false) }
+    if (wasOffline) { toast(tx("Connection restored")); setWasOffline(false) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online])
   useEffect(() => {
@@ -33,7 +34,7 @@ export default function OfflineBanner() {
   if (online || dismissed) return null
   return (
     <div className="offline-bar" role="status">
-      No internet connection: your books are still available, sync will resume on its own.
+      {tx("No internet connection: your books are still available, sync will resume on its own.")}
       <button onClick={() => setDismissed(true)}>OK</button>
     </div>
   )

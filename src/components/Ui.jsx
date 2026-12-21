@@ -5,6 +5,7 @@ import Icon from './Icon'
 import { pushBackHandler } from '../platform'
 import { useUnreadCount } from '../notifications'
 import { cfg } from '../config'
+import { tx } from '../i18n'
 
 // One UI page: large title area, then a compact bar that appears when scrolling.
 export function Page({ title, sub, onTitleClick, back, actions, children, heroExtra }) {
@@ -23,7 +24,7 @@ export function Page({ title, sub, onTitleClick, back, actions, children, heroEx
     <div className="page">
       <div className={`toolbar${collapsed ? ' collapsed' : ''}`}>
         {back && (
-          <button className="icon-btn" aria-label="Back" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate(back === true ? '/' : back))}>
+          <button className="icon-btn" aria-label={tx("Back")} onClick={() => (window.history.length > 1 ? navigate(-1) : navigate(back === true ? '/' : back))}>
             <Icon name="back" />
           </button>
         )}
@@ -177,9 +178,9 @@ export function Stars({ value = 0, onChange, size = 22 }) {
 export function timeAgo(t) {
   if (!t) return 'never'
   const s = Math.round((Date.now() - t) / 1000)
-  if (s < 60) return "just now"
-  if (s < 3600) return `${Math.round(s / 60)} min ago`
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`
+  if (s < 60) return tx("just now")
+  if (s < 3600) return tx("{0} min ago", [Math.round(s / 60)])
+  if (s < 86400) return tx("{0} h ago", [Math.round(s / 3600)])
   return new Date(t).toLocaleDateString()
 }
 
@@ -188,7 +189,7 @@ export function Bell() {
   const navigate = useNavigate()
   const n = useUnreadCount()
   return (
-    <button className="icon-btn bell" aria-label={`Notifications${n ? ` (${n} unread)` : ''}`} onClick={() => navigate('/notifications')}>
+    <button className="icon-btn bell" aria-label={n ? tx('Notifications ({0} unread)', [n]) : tx('Notifications')} onClick={() => navigate('/notifications')}>
       <Icon name="bell" />
       {n > 0 && <span className="count">{n > 9 ? '9+' : n}</span>}
     </button>
@@ -203,7 +204,7 @@ export function InfoButton({ title, children, doc }) {
     <>
       <button type="button" className="info-btn" aria-label={`Aide : ${title}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(true) }}><Icon name="info" size={20} /></button>
       <Sheet open={open} onClose={() => setOpen(false)} title={title}
-        actions={<>{base && doc && <a className="btn text" href={`${base.replace(/\/$/, '')}/${doc}`} target="_blank" rel="noreferrer">Full documentation</a>}<button className="btn text" onClick={() => setOpen(false)}>Close</button></>}>
+        actions={<>{base && doc && <a className="btn text" href={`${base.replace(/\/$/, '')}/${doc}`} target="_blank" rel="noreferrer">{tx("Full documentation")}</a>}<button className="btn text" onClick={() => setOpen(false)}>{tx("Close")}</button></>}>
         <div className="doc">{children}</div>
       </Sheet>
     </>

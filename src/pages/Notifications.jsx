@@ -4,6 +4,7 @@ import { Page, Card, Row, Empty, timeAgo } from '../components/Ui'
 import Icon from '../components/Icon'
 import { useNotifications, markAllRead, clearNotifications, checkFeed } from '../notifications'
 import { db } from '../db'
+import { tx } from '../i18n'
 
 const KIND = {
   update: { icon: 'download', color: '#24a148' },
@@ -29,10 +30,10 @@ export default function Notifications() {
     else window.open(n.link, '_blank', 'noopener')
   }
   return (
-    <Page title="Notifications" back="/settings"
-      actions={list.length > 0 && <button className="icon-btn" aria-label="Clear all" onClick={() => clearNotifications()}><Icon name="trash" /></button>}>
+    <Page title={tx("Notifications")} back="/settings"
+      actions={list.length > 0 && <button className="icon-btn" aria-label={tx("Clear all")} onClick={() => clearNotifications()}><Icon name="trash" /></button>}>
       {list.length === 0 ? (
-        <Empty icon="bell" title="No notifications" text="Announcements, updates and sync events will appear here." />
+        <Empty icon="bell" title={tx("No notifications")} text={tx("Announcements, updates and sync events will appear here.")} />
       ) : (
         <Card>
           {list.map((n) => {

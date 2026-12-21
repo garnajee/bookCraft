@@ -3,6 +3,7 @@
 import { cfg, getSettings } from '../config'
 import { cleanIsbn, to13, isValidIsbn } from '../isbn'
 import { verifyCover } from '../covers'
+import { tx } from '../i18n'
 
 const GB = 'https://www.googleapis.com/books/v1/volumes'
 const GB_FIELDS = 'totalItems,items(id,volumeInfo(title,subtitle,authors,publisher,publishedDate,description,industryIdentifiers,pageCount,categories,language,imageLinks))'
@@ -73,7 +74,7 @@ async function getJson(url, { timeout = 12000, retries = 1 } = {}) {
       if (!r.ok) throw new Error(`HTTP ${r.status}`)
       return await r.json()
     } catch (e) {
-      if (attempt >= retries) throw e.name === 'AbortError' ? new Error('The server is too slow to respond') : e
+      if (attempt >= retries) throw e.name === 'AbortError' ? new Error(tx("The server is too slow to respond")) : e
     } finally {
       clearTimeout(timer)
     }
@@ -104,7 +105,7 @@ const BY_ISBN = { google: googleByIsbn, openlibrary: openLibraryByIsbn }
 // Raw record from each source, so the person can choose.
 export async function candidatesByIsbn(raw) {
   const isbn = to13(cleanIsbn(raw))
-  if (!isValidIsbn(isbn)) throw new Error('Invalid ISBN')
+  if (!isValidIsbn(isbn)) throw new Error(tx("Invalid ISBN"))
   const out = {}
   await Promise.all(Object.keys(BY_ISBN).map(async (s) => {
     try { out[s] = await BY_ISBN[s](isbn) } catch { out[s] = null }
@@ -137,7 +138,7 @@ export async function mergeCandidates(cands, order = sourceOrder(), isbn = '') {
 // (the other one has 400 ms to complete it); the cover is verified afterwards by the display and by refineBook().
 export async function lookupIsbnFast(raw) {
   const isbn = to13(cleanIsbn(raw))
-  if (!isValidIsbn(isbn)) throw new Error('Invalid ISBN')
+  if (!isValidIsbn(isbn)) throw new Error(tx("Invalid ISBN"))
   const order = sourceOrder()
   const cands = {}
   const jobs = Object.fromEntries(Object.keys(BY_ISBN).map((s) => [s, BY_ISBN[s](isbn).then((r) => { cands[s] = r }).catch(() => { cands[s] = null })]))

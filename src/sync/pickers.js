@@ -2,6 +2,7 @@
 import { accessToken, getToken, clientIdFor, setToken } from './oauth'
 import { cfg } from '../config'
 import { postForm } from '../platform'
+import { tx } from '../i18n'
 
 // ---------- OneDrive File Picker v8 (window hosted by Microsoft) ----------
 async function tokenForResource(resource) {
@@ -25,10 +26,10 @@ export function pickOneDriveFolder() {
       messaging: { origin: window.location.origin, channelId },
       selection: { mode: 'single' },
       typesAndSources: { mode: 'folders', pivots: { oneDrive: true, recent: false, shared: true } },
-      commands: { pick: { label: 'Choose this folder' } },
+      commands: { pick: { label: tx("Choose this folder") } },
     }
     const win = window.open('', 'onedrive-picker', 'width=1000,height=680')
-    if (!win) return reject(new Error('Window blocked: allow pop-up windows.'))
+    if (!win) return reject(new Error(tx("Window blocked: allow pop-up windows.")))
     let port
     const done = (v, err) => {
       window.removeEventListener('message', onWindowMessage)
@@ -48,7 +49,7 @@ export function pickOneDriveFolder() {
       } else if (c.command === 'pick') {
         const it = c.items?.[0]
         port.postMessage({ type: 'result', id: m.id, data: { result: 'success' } })
-        done(it ? { id: it.id, driveId: it.parentReference?.driveId, name: it.name || 'Folder', isFolder: true } : null)
+        done(it ? { id: it.id, driveId: it.parentReference?.driveId, name: it.name || tx("Folder"), isFolder: true } : null)
       } else if (c.command === 'close') {
         done(null)
       } else {
@@ -90,7 +91,7 @@ function loadGapi() {
       const s = document.createElement('script')
       s.src = 'https://apis.google.com/js/api.js'
       s.onload = () => window.gapi.load('picker', { callback: res, onerror: rej })
-      s.onerror = () => rej(new Error('Google Picker unavailable'))
+      s.onerror = () => rej(new Error(tx("Google Picker unavailable")))
       document.head.appendChild(s)
     })
   }
@@ -109,7 +110,7 @@ export async function pickGoogle(mode = 'folder') {
     const b = new g.PickerBuilder()
       .setOAuthToken(token)
       .setLocale('fr')
-      .setTitle(mode === 'folder' ? 'Choose the backup folder' : 'Choose the shared library file')
+      .setTitle(mode === 'folder' ? tx("Choose the backup folder") : tx("Choose the shared library file"))
       .setCallback((data) => {
         if (data.action === g.Action.PICKED) {
           const d = data.docs[0]

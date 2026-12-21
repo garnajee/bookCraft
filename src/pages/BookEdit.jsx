@@ -10,6 +10,7 @@ import CoverCropper from '../components/CoverCropper'
 import { lookupIsbn } from '../api/books'
 import { shrinkImage } from '../io/formats'
 import { isValidIsbn, cleanIsbn, to13 } from '../isbn'
+import { tx } from '../i18n'
 
 export const DRAFT_KEY = 'biblio.draft'
 
@@ -45,21 +46,21 @@ export default function BookEdit() {
     setBusy(true)
     try {
       const r = await lookupIsbn(b.isbn)
-      if (!r) toast('No record found for this ISBN')
+      if (!r) toast(tx("No record found for this ISBN"))
       else {
         setB((x) => {
           const out = { ...x }
           for (const [k, v] of Object.entries(r)) if (v && (!out[k] || (Array.isArray(out[k]) && !out[k].length))) out[k] = v
           return out
         })
-        toast('Record completed')
+        toast(tx("Record completed"))
       }
     } catch (e) { toast(e.message) }
     setBusy(false)
   }
 
   const save = async () => {
-    if (!b.title.trim()) return toast('The title is required')
+    if (!b.title.trim()) return toast(tx("The title is required"))
     const isbn = cleanIsbn(b.isbn)
     const split = (t) => t.split(',').map((x) => x.trim()).filter(Boolean)
     const { authorsText, shelvesText, ...rest } = b
@@ -67,7 +68,7 @@ export default function BookEdit() {
     const before = id ? myData(await db.books.get(saved.id)) : myData(null)
     if (JSON.stringify(before) !== JSON.stringify(mine)) await setMyData(saved, mine)
     sessionStorage.removeItem(DRAFT_KEY)
-    toast(id ? 'Changes saved' : 'Book added')
+    toast(id ? tx("Changes saved") : tx("Book added"))
     navigate(`/book?id=${saved.id}`, { replace: true })
   }
 
@@ -76,71 +77,71 @@ export default function BookEdit() {
   const setM = (k) => (v) => setMine((m) => ({ ...m, [k]: v }))
 
   return (
-    <Page title={id ? 'Edit' : 'New book'} back
-      actions={<button className="btn text" onClick={save}>Save</button>}>
+    <Page title={id ? tx("Edit") : tx("New book")} back
+      actions={<button className="btn text" onClick={save}>{tx("Save")}</button>}>
       <div className="detail-hero" style={{ alignItems: 'center' }}>
         <div className="cover-wrap" style={{ width: 110 }}><Cover book={b} /></div>
         <div className="btn-row" style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
-          <label className="btn"><Icon name="camera" size={20} /> Cover photo
+          <label className="btn"><Icon name="camera" size={20} /> {tx("Cover photo")}
             <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { photo(e.target.files[0]); e.target.value = '' }} />
           </label>
-          <label className="btn text"><Icon name="image" size={20} /> From the gallery
+          <label className="btn text"><Icon name="image" size={20} /> {tx("From the gallery")}
             <input type="file" accept="image/*" hidden onChange={(e) => { photo(e.target.files[0]); e.target.value = '' }} />
           </label>
-          {b.cover && <button className="btn text" onClick={() => set('cover')('')}>Remove the image</button>}
+          {b.cover && <button className="btn text" onClick={() => set('cover')('')}>{tx("Remove the image")}</button>}
         </div>
       </div>
 
       <Card>
-        <Field label="Title *" value={b.title} onChange={set('title')} />
-        <Field label="Subtitle" value={b.subtitle} onChange={set('subtitle')} />
-        <Field label="Authors (comma-separated)" value={b.authorsText ?? (b.authors || []).join(', ')} onChange={set('authorsText')} />
+        <Field label={tx("Title *")} value={b.title} onChange={set('title')} />
+        <Field label={tx("Subtitle")} value={b.subtitle} onChange={set('subtitle')} />
+        <Field label={tx("Authors (comma-separated)")} value={b.authorsText ?? (b.authors || []).join(', ')} onChange={set('authorsText')} />
         <div className="field-grid">
-          <Field label="Series" value={b.series} onChange={set('series')} />
-          <Field label="Volume" value={b.seriesNumber} onChange={set('seriesNumber')} inputMode="decimal" />
+          <Field label={tx("Series")} value={b.series} onChange={set('series')} />
+          <Field label={tx("Volume")} value={b.seriesNumber} onChange={set('seriesNumber')} inputMode="decimal" />
         </div>
       </Card>
 
       <Card>
-        <Field label={isbnOk ? 'ISBN-10 or ISBN-13' : 'ISBN (invalid check digit)'} value={b.isbn} onChange={set('isbn')} inputMode="numeric" />
-        {b.isbn && isbnOk && <Row icon="bolt" color="#3e7bfa" title={busy ? 'Searching…' : 'Fill in empty fields'} sub="Google Books first, Open Library as a complement (configurable)" onClick={busy ? undefined : fill} />}
-        {(b.isbn || b.title) && <Row icon="swap" color="#9b51e0" title="Choose the information source" sub="Compare Google Books and Open Library, choose the cover" chevron onClick={() => setSrcOpen(true)} />}
-        <Field label="Cover image address" value={b.cover?.startsWith('data:') ? '(saved photo)' : b.cover} onChange={set('cover')} />
+        <Field label={isbnOk ? tx("ISBN-10 or ISBN-13") : tx("ISBN (invalid check digit)")} value={b.isbn} onChange={set('isbn')} inputMode="numeric" />
+        {b.isbn && isbnOk && <Row icon="bolt" color="#3e7bfa" title={busy ? tx("Searching…") : tx("Fill in empty fields")} sub={tx("Google Books first, Open Library as a complement (configurable)")} onClick={busy ? undefined : fill} />}
+        {(b.isbn || b.title) && <Row icon="swap" color="#9b51e0" title={tx("Choose the information source")} sub={tx("Compare Google Books and Open Library, choose the cover")} chevron onClick={() => setSrcOpen(true)} />}
+        <Field label={tx("Cover image address")} value={b.cover?.startsWith('data:') ? tx("(saved photo)") : b.cover} onChange={set('cover')} />
       </Card>
 
-      <Label>Publication</Label>
+      <Label>{tx("Publication")}</Label>
       <Card>
         <div className="field-grid">
-          <Field label="Publisher" value={b.publisher} onChange={set('publisher')} />
-          <Field label="Date" value={b.publishedDate} onChange={set('publishedDate')} placeholder="AAAA-MM-JJ" />
-          <Field label="Pages" value={b.pages} onChange={set('pages')} inputMode="numeric" />
-          <Field label="Format" value={b.format} onChange={set('format')} options={['', 'Paperback', 'Hardcover', 'Pocket', 'Comic', 'Ebook', 'Audiobook', 'Magazine', 'Other']} />
-          <Field label="Genre" value={b.genre} onChange={set('genre')} />
-          <Field label="Language" value={b.language} onChange={set('language')} />
-          <Field label="Location" value={b.location} onChange={set('location')} />
-          <Field label="Price" value={b.price} onChange={set('price')} />
+          <Field label={tx("Publisher")} value={b.publisher} onChange={set('publisher')} />
+          <Field label={tx("Date")} value={b.publishedDate} onChange={set('publishedDate')} placeholder={tx("YYYY-MM-DD")} />
+          <Field label={tx("Pages")} value={b.pages} onChange={set('pages')} inputMode="numeric" />
+          <Field label={tx("Format")} value={b.format} onChange={set('format')} options={['', tx("Paperback"), tx("Hardcover"), tx("Pocket"), tx("Comic"), 'Ebook', tx("Audiobook"), tx("Magazine"), tx("Other")]} />
+          <Field label={tx("Genre")} value={b.genre} onChange={set('genre')} />
+          <Field label={tx("Language")} value={b.language} onChange={set('language')} />
+          <Field label={tx("Location")} value={b.location} onChange={set('location')} />
+          <Field label={tx("Price")} value={b.price} onChange={set('price')} />
         </div>
-        <Field label="Summary" value={b.description} onChange={set('description')} multiline />
+        <Field label={tx("Summary")} value={b.description} onChange={set('description')} multiline />
       </Card>
 
-      <Label>My reading (visible to other members, editable only by me)</Label>
+      <Label>{tx("My reading (visible to other members, editable only by me)")}</Label>
       <Card>
-        <Row title="My rating" end={<Stars value={mine.rating} onChange={setM('rating')} />} />
-        <Row title="Read" end={<Switch checked={mine.read} onChange={setM('read')} label="Read" />} />
+        <Row title={tx("My rating")} end={<Stars value={mine.rating} onChange={setM('rating')} />} />
+        <Row title={tx("Read")} end={<Switch checked={mine.read} onChange={setM('read')} label={tx("Read")} />} />
         <div className="field-grid">
-          <Field label="Started reading" type="date" value={mine.readStart} onChange={setM('readStart')} />
-          <Field label="Finished reading" type="date" value={mine.readEnd} onChange={setM('readEnd')} />
+          <Field label={tx("Started reading")} type="date" value={mine.readStart} onChange={setM('readStart')} />
+          <Field label={tx("Finished reading")} type="date" value={mine.readEnd} onChange={setM('readEnd')} />
         </div>
       </Card>
 
-      <Label>Copy</Label>
+      <Label>{tx("Copy")}</Label>
       <Card>
-        <Row title="Signed copy" end={<Switch checked={b.signed} onChange={set('signed')} label="Signed" />} />
-        <Field label="Shelves (comma-separated)" value={b.shelvesText ?? (b.shelves || []).join(', ')} onChange={set('shelvesText')} />
-        <Row title={b.loanedTo ? `Lent to ${b.loanedTo}` : 'Not lent'} sub={b.loanedTo ? 'Tap to change' : 'Choose a person'} chevron onClick={() => setLoanOpen(true)}
-          end={b.loanedTo ? <button className="btn text" onClick={(e) => { e.stopPropagation(); setB((x) => ({ ...x, loanedTo: '', loanDate: '' })) }}>Returned</button> : undefined} />
-        <Field label="Anthology contents (one title per line)" value={(b.anthology || []).join('\n')} onChange={(v) => set('anthology')(v.split('\n'))} multiline />
-        <Field label="Notes" value={b.notes} onChange={set('notes')} multiline />
+        <Row title={tx("Signed copy")} end={<Switch checked={b.signed} onChange={set('signed')} label={tx("Signed")} />} />
+        <Field label={tx("Shelves (comma-separated)")} value={b.shelvesText ?? (b.shelves || []).join(', ')} onChange={set('shelvesText')} />
+        <Row title={b.loanedTo ? tx("Lent to {0}", [b.loanedTo]) : tx("Not lent")} sub={b.loanedTo ? tx("Tap to change") : tx("Choose a person")} chevron onClick={() => setLoanOpen(true)}
+          end={b.loanedTo ? <button className="btn text" onClick={(e) => { e.stopPropagation(); setB((x) => ({ ...x, loanedTo: '', loanDate: '' })) }}>{tx("Returned")}</button> : undefined} />
+        <Field label={tx("Anthology contents (one title per line)")} value={(b.anthology || []).join('\n')} onChange={(v) => set('anthology')(v.split('\n'))} multiline />
+        <Field label={tx("Notes")} value={b.notes} onChange={set('notes')} multiline />
       </Card>
 
       {lib.shelves?.length > 0 && (
@@ -150,7 +151,7 @@ export default function BookEdit() {
           ))}
         </div>
       )}
-      <button className="btn primary block mt" onClick={save}>Save</button>
+      <button className="btn primary block mt" onClick={save}>{tx("Save")}</button>
       {cropFile && <CoverCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={(url) => { set('cover')(url); setCropFile(null) }} />}
       <MetaSourceSheet open={srcOpen} onClose={() => setSrcOpen(false)} book={b} onApply={(patch) => setB((x) => ({ ...x, ...patch, authorsText: undefined }))} />
       <LoanSheet open={loanOpen} onClose={() => setLoanOpen(false)} lib={lib} onPick={(n) => setB((x) => ({ ...x, loanedTo: n, loanDate: new Date().toISOString().slice(0, 10) }))} />

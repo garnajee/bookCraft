@@ -2,6 +2,7 @@
 import Papa from 'papaparse'
 import { cleanIsbn, to13, isValidIsbn } from '../isbn'
 import { EMPTY_BOOK, uid } from '../db'
+import { tx } from '../i18n'
 
 // ---------- Reading: flexible column matching ----------
 const ALIASES = {
@@ -115,7 +116,7 @@ export function rowToBook(row, map) {
 export function rowsToBooks(rows) {
   if (!rows.length) return []
   const map = headerMap(Object.keys(rows[0]))
-  if (!map.title && !map.isbn) throw new Error('Columns "title" or "isbn" not found in the file.')
+  if (!map.title && !map.isbn) throw new Error(tx("Columns \"title\" or \"isbn\" not found in the file."))
   return rows.map((r) => rowToBook(r, map)).filter((b) => b.title || b.isbn)
 }
 
@@ -137,7 +138,7 @@ export async function readJson(file) {
   if (Array.isArray(j)) return { books: rowsOrBooks(j) }
   if (j.app === 'bibliotheque' && j.libraries) return { backup: j }
   if (j.books) return { books: rowsOrBooks(j.books) }
-  throw new Error('JSON not recognised')
+  throw new Error(tx("JSON not recognised"))
 }
 const rowsOrBooks = (arr) => (arr[0] && 'authors' in arr[0] && Array.isArray(arr[0].authors) ? arr.filter((b) => !b.deleted).map((b) => ({ ...EMPTY_BOOK, ...b })) : rowsToBooks(arr))
 
@@ -173,7 +174,7 @@ export async function readSqlite(file) {
     books = rowsToBooks(books).map((b) => ({ ...b, id: undefined }))
   } else if (tables.includes('books')) {
     books = rowsToBooks(all('SELECT * FROM books'))
-  } else throw new Error('SQLite database not recognised (neither Calibre nor BookCraft).')
+  } else throw new Error(tx("SQLite database not recognised (neither Calibre nor BookCraft)."))
   d.close()
   return books
 }

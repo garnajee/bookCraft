@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Page, Spinner, Empty } from '../components/Ui'
 import { finishOAuth } from '../sync/oauth'
+import { tx } from '../i18n'
 
 let once
 
@@ -18,7 +19,7 @@ export default function OAuthCallback() {
       if (inPopup || p.mode === 'popup') {
         window.close()
         // If the window cannot close itself:
-        setTimeout(() => setError('Signed in! You can close this window.'), 600)
+        setTimeout(() => setError(tx("Signed in! You can close this window.")), 600)
       } else navigate(p.returnTo || '/settings', { replace: true })
     }).catch((e) => {
       if (inPopup) window.opener.postMessage({ type: 'biblio-oauth', ok: false, error: e.message }, window.location.origin)
@@ -26,12 +27,12 @@ export default function OAuthCallback() {
     })
   }, [navigate])
   return (
-    <Page title="Sign-in">
+    <Page title={tx("Sign-in")}>
       {error ? (
-        <Empty icon="cloud" title="Sign-in failed" text={error}>
-          <button className="btn primary" onClick={() => (window.opener ? window.close() : navigate('/settings', { replace: true }))}>Close</button>
+        <Empty icon="cloud" title={tx("Sign-in failed")} text={error}>
+          <button className="btn primary" onClick={() => (window.opener ? window.close() : navigate('/settings', { replace: true }))}>{tx("Close")}</button>
         </Empty>
-      ) : <><Spinner /><div className="center muted">Signing in…</div></>}
+      ) : <><Spinner /><div className="center muted">{tx("Signing in…")}</div></>}
     </Page>
   )
 }

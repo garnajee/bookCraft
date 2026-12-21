@@ -1,6 +1,7 @@
 import Dexie, { liveQuery } from 'dexie'
 import { useEffect, useState } from 'react'
 import { me, getProfile } from './profile'
+import { tx } from './i18n'
 
 export const db = new Dexie('bibliotheque')
 db.version(1).stores({
@@ -78,8 +79,8 @@ export async function ensureDefaultLibrary() {
   const count = await db.libraries.count()
   if (count === 0) {
     await db.libraries.put({
-      id: uid(), name: 'My library', role: 'owner', color: '#3e7bfa', members: { [me()]: memberEntry('owner') },
-      shelves: ['To read', 'Favourites'], followers: [], sync: null, createdAt: now(), updatedAt: now(),
+      id: uid(), name: tx("My library"), role: 'owner', color: '#3e7bfa', members: { [me()]: memberEntry('owner') },
+      shelves: [tx("To read"), tx("Favourites")], followers: [], sync: null, createdAt: now(), updatedAt: now(),
     })
   }
   // One-time migration: read/rating move into personal data.

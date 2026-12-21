@@ -3,6 +3,7 @@ import { Sheet, Label, Row, Switch } from './Ui'
 import Icon from './Icon'
 import { db } from '../db'
 import { displayName, me } from '../profile'
+import { tx } from '../i18n'
 
 // People you lend to: a saved list + recently used names.
 const KEY = 'biblio.borrowers'
@@ -35,21 +36,21 @@ export default function LoanSheet({ open, onClose, onPick, lib }) {
   const pick = (n) => { rememberBorrower(n, keep && n === name.trim()); onPick(n); onClose() }
 
   return (
-    <Sheet open={open} onClose={onClose} title="Lend to…"
-      actions={<><button className="btn text" onClick={onClose}>Cancel</button><button className="btn text" disabled={!name.trim()} onClick={() => pick(name.trim())}>Lend</button></>}>
+    <Sheet open={open} onClose={onClose} title={tx("Lend to…")}
+      actions={<><button className="btn text" onClick={onClose}>{tx("Cancel")}</button><button className="btn text" disabled={!name.trim()} onClick={() => pick(name.trim())}>{tx("Lend")}</button></>}>
       <div style={{ padding: '0 20px 8px' }}>
         <div className="search" style={{ background: 'var(--bg)', marginBottom: 8 }}>
           <Icon name="user" />
-          <input placeholder="Person’s name" value={name} onChange={(e) => setName(e.target.value)} list="borrowers-list" onKeyDown={(e) => e.key === 'Enter' && name.trim() && pick(name.trim())} />
+          <input placeholder={tx("Person’s name")} value={name} onChange={(e) => setName(e.target.value)} list="borrowers-list" onKeyDown={(e) => e.key === 'Enter' && name.trim() && pick(name.trim())} />
           <datalist id="borrowers-list">{[...b.list, ...recent].map((n) => <option key={n} value={n} />)}</datalist>
         </div>
       </div>
       {name.trim() && !b.list.includes(name.trim()) && (
-        <Row title="Add to my list of people" end={<Switch checked={keep} onChange={setKeep} label="Add to my list" />} />
+        <Row title={tx("Add to my list of people")} end={<Switch checked={keep} onChange={setKeep} label={tx("Add to my list")} />} />
       )}
       {recent.length > 0 && (
         <>
-          <Label>Recent</Label>
+          <Label>{tx("Recent")}</Label>
           <div className="chips" style={{ padding: '0 20px 8px', flexWrap: 'wrap' }}>
             {recent.map((n) => <button key={n} className="chip" onClick={() => pick(n)}>{n}</button>)}
           </div>
@@ -57,13 +58,13 @@ export default function LoanSheet({ open, onClose, onPick, lib }) {
       )}
       {b.list.length > 0 && (
         <>
-          <Label>My list</Label>
+          <Label>{tx("My list")}</Label>
           {b.list.map((n) => <Row key={n} icon="user" color="#f2994a" title={n} onClick={() => pick(n)} />)}
         </>
       )}
       {members.length > 0 && (
         <>
-          <Label>Library members</Label>
+          <Label>{tx("Library members")}</Label>
           {members.map((n) => <Row key={n} icon="users" color="#24a148" title={n} onClick={() => pick(n)} />)}
         </>
       )}

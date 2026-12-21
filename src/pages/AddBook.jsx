@@ -9,6 +9,7 @@ import { lookupIsbnFast, searchBooks, refineBook } from '../api/books'
 import { useCurrentLibrary, addBooks, db } from '../db'
 import { isValidIsbn, cleanIsbn, to13, to10, isValid10, isValid13 } from '../isbn'
 import { DRAFT_KEY } from './BookEdit'
+import { tx } from '../i18n'
 
 export default function AddBook() {
   const [params, setParams] = useSearchParams()
@@ -35,12 +36,12 @@ export default function AddBook() {
   const setMode = (m) => { setResults(null); setParams({ mode: m }, { replace: true }) }
 
   const addOne = async (book) => {
-    if (book.isbn && existing.has(book.isbn) && !confirm('This book is already in the library. Add it anyway?')) return
+    if (book.isbn && existing.has(book.isbn) && !confirm(tx("This book is already in the library. Add it anyway?"))) return
     const [saved] = await addBooks(lib.id, [book])
     refineBook(saved.id)
     setExisting((s) => new Set([...s, book.isbn]))
     feedback('success')
-    toast(`“${book.title}” added`)
+    toast(tx("“{0}” added", [book.title]))
     return saved
   }
 
@@ -55,9 +56,9 @@ export default function AddBook() {
     try {
       const book = (await lookupIsbnFast(code)) || { title: '', isbn: code }
       if (batch) {
-        if (existing.has(code)) { feedback('error'); toast('Already in the library') }
-        else if (book.title) { const [sv] = await addBooks(lib.id, [book]); refineBook(sv.id); feedback('success'); setScanned((s) => [book, ...s]); toast(`“${book.title}” added`) }
-        else { feedback('error'); setScanned((s) => [{ ...book, title: `ISBN ${code} (not found)` }, ...s]) }
+        if (existing.has(code)) { feedback('error'); toast(tx("Already in the library")) }
+        else if (book.title) { const [sv] = await addBooks(lib.id, [book]); refineBook(sv.id); feedback('success'); setScanned((s) => [book, ...s]); toast(tx("“{0}” added", [book.title])) }
+        else { feedback('error'); setScanned((s) => [{ ...book, title: tx("ISBN {0} (not found)", [code]) }, ...s]) }
       } else {
         setResults([book])
       }
@@ -67,7 +68,7 @@ export default function AddBook() {
 
   const runIsbn = async () => {
     const c = cleanIsbn(isbn)
-    if (!isValidIsbn(c)) return toast('Invalid ISBN: check the digits')
+    if (!isValidIsbn(c)) return toast(tx("Invalid ISBN: check the digits"))
     setBusy(true)
     try {
       const r = await lookupIsbnFast(c)
@@ -84,16 +85,16 @@ export default function AddBook() {
   }
 
   const c = cleanIsbn(isbn)
-  const isbnHint = !c ? 'ISBN-10 or ISBN-13, with or without dashes'
-    : isValid13(c) ? `Valid ISBN-13${to10(c) ? ` · ISBN-10 : ${to10(c)}` : ''}`
-      : isValid10(c) ? `Valid ISBN-10 · ISBN-13 : ${to13(c)}`
-        : c.length >= 10 ? 'Incorrect check digit' : `${c.length} digit(s)`
+  const isbnHint = !c ? tx("ISBN-10 or ISBN-13, with or without dashes")
+    : isValid13(c) ? tx("Valid ISBN-13{0}", [to10(c) ? ` · ISBN-10 : ${to10(c)}` : ''])
+      : isValid10(c) ? tx("Valid ISBN-10 · ISBN-13 : {0}", [to13(c)])
+        : c.length >= 10 ? tx("Incorrect check digit") : `${c.length} digit(s)`
 
   if (!lib) return null
   return (
-    <Page title="Add a book" back sub={`In “${lib.name}”`}>
+    <Page title={tx("Add a book")} back sub={tx("In “{0}”", [lib.name])}>
       <div className="tabs">
-        {[['scan', 'Scan'], ['isbn', 'ISBN'], ['search', 'Search']].map(([k, l]) => (
+        {[['scan', tx("Scan")], ['isbn', 'ISBN'], ['search', tx("Search")]].map(([k, l]) => (
           <button key={k} className={`tab${mode === k ? ' on' : ''}`} onClick={() => setMode(k)}>{l}</button>
         ))}
       </div>
@@ -102,26 +103,26 @@ export default function AddBook() {
         <>
           <Scanner onIsbn={onScan} paused={!batch && (busy || results?.length > 0)} onClose={() => setMode('isbn')}
             footer={<>
-              <Row icon="bolt" color="#f2994a" title="Batch add" sub={batch ? `${scanned.length} book(s) added` : 'Each scanned code is added right away'} end={<Switch checked={batch} onChange={setBatch} label="Batch add" />} />
-              {batch && scanned[0] && <Row title={scanned[0].title} sub="Last added" />}
+              <Row icon="bolt" color="#f2994a" title={tx("Batch add")} sub={batch ? `${scanned.length} book(s) added` : tx("Each scanned code is added right away")} end={<Switch checked={batch} onChange={setBatch} label={tx("Batch add")} />} />
+              {batch && scanned[0] && <Row title={scanned[0].title} sub={tx("Last added")} />}
             </>} />
-          {!batch && results?.length > 0 && <button className="btn primary block" style={{ marginBottom: 14 }} onClick={() => setResults(null)}><Icon name="scan" size={20} /> Scan another book</button>}
+          {!batch && results?.length > 0 && <button className="btn primary block" style={{ marginBottom: 14 }} onClick={() => setResults(null)}><Icon name="scan" size={20} /> {tx("Scan another book")}</button>}
           <Card>
             <label className="row with-icon" style={{ cursor: 'pointer' }}>
               <div className="squircle" style={{ background: '#2d9cdb' }}><Icon name="camera" /></div>
-              <div className="row-body"><div className="row-title">Barcode photo</div><div className="row-sub">If the live camera does not work</div></div>
+              <div className="row-body"><div className="row-title">{tx("Barcode photo")}</div><div className="row-sub">{tx("If the live camera does not work")}</div></div>
               <input type="file" accept="image/*" capture="environment" hidden onChange={async (e) => {
                 const f = e.target.files[0]; e.target.value = ''
                 if (!f) return
                 const code = await decodePhoto(f).catch(() => null)
-                code ? onScan(code) : (feedback('error'), toast('No readable barcode on the photo'))
+                code ? onScan(code) : (feedback('error'), toast(tx("No readable barcode on the photo")))
               }} />
             </label>
-            <Row icon="bolt" color="#f2994a" title="Batch add" sub="Each scanned code is added right away" end={<Switch checked={batch} onChange={setBatch} label="Batch add" />} />
+            <Row icon="bolt" color="#f2994a" title={tx("Batch add")} sub={tx("Each scanned code is added right away")} end={<Switch checked={batch} onChange={setBatch} label={tx("Batch add")} />} />
           </Card>
           {batch && scanned.length > 0 && (
             <>
-              <Label>Added during this scan ({scanned.length})</Label>
+              <Label>{tx("Added during this scan (")}{scanned.length})</Label>
               <div className="carousel">{scanned.map((b, i) => <BookTile key={i} book={b} />)}</div>
             </>
           )}
@@ -133,7 +134,7 @@ export default function AddBook() {
           <div className="search">
             <Icon name="scan" />
             <input autoFocus inputMode="numeric" placeholder="978…" value={isbn} onChange={(e) => setIsbn(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && runIsbn()} />
-            <button className="btn primary" style={{ padding: '8px 16px' }} onClick={runIsbn} disabled={!isValidIsbn(c)}>Search</button>
+            <button className="btn primary" style={{ padding: '8px 16px' }} onClick={runIsbn} disabled={!isValidIsbn(c)}>{tx("Search")}</button>
           </div>
           <div className="hint" style={{ color: c && !isValidIsbn(c) && c.length >= 10 ? 'var(--danger)' : undefined }}>{isbnHint}</div>
         </>
@@ -142,41 +143,41 @@ export default function AddBook() {
       {mode === 'search' && (
         <div className="search">
           <Icon name="search" />
-          <input autoFocus placeholder="Title, author, keyword…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && runSearch()} />
-          <button className="btn primary" style={{ padding: '8px 16px' }} onClick={() => runSearch()}>Search</button>
+          <input autoFocus placeholder={tx("Title, author, keyword…")} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && runSearch()} />
+          <button className="btn primary" style={{ padding: '8px 16px' }} onClick={() => runSearch()}>{tx("Search")}</button>
         </div>
       )}
 
       {busy && <Spinner />}
       {!busy && results && results.length === 0 && (
-        <Empty icon="search" title="No results" text="You can enter the book yourself.">
-          <button className="btn primary" onClick={() => openDraft({ isbn: isValidIsbn(c) ? to13(c) : '', title: mode === 'search' ? q : '' })}>Manual entry</button>
+        <Empty icon="search" title={tx("No results")} text={tx("You can enter the book yourself.")}>
+          <button className="btn primary" onClick={() => openDraft({ isbn: isValidIsbn(c) ? to13(c) : '', title: mode === 'search' ? q : '' })}>{tx("Manual entry")}</button>
         </Empty>
       )}
       {!busy && results?.length > 0 && (
         <>
-          <Label>{results.length} result{results.length > 1 ? 's' : ''}</Label>
+          <Label>{results.length} {tx("result")}{results.length > 1 ? 's' : ''}</Label>
           <div className="card">
             {results.map((b, i) => (
               <div key={i} className="row">
                 <div className="list-cover" style={{ width: 56 }}><Cover book={b} /></div>
                 <div className="row-body" onClick={() => openDraft(b)} style={{ cursor: 'pointer' }}>
-                  <div className="row-title">{b.title || 'Untitled'}</div>
+                  <div className="row-title">{b.title || tx("Untitled")}</div>
                   <div className="row-sub">{(b.authors || []).join(', ')}{b.publishedDate ? ` · ${String(b.publishedDate).slice(0, 4)}` : ''}{b.publisher ? ` · ${b.publisher}` : ''}</div>
-                  {b.isbn && <div className="row-sub">ISBN {b.isbn}{existing.has(b.isbn) ? ' · already in the library' : ''}</div>}
+                  {b.isbn && <div className="row-sub">ISBN {b.isbn}{existing.has(b.isbn) ? tx(" · already in the library") : ''}</div>}
                 </div>
-                <button className="icon-btn" aria-label="Edit before adding" onClick={() => openDraft(b)}><Icon name="edit" /></button>
-                <button className="icon-btn active" aria-label="Add" onClick={async () => { const s = await addOne(b); if (s && results.length === 1) navigate(`/book?id=${s.id}`) }}><Icon name="plus" /></button>
+                <button className="icon-btn" aria-label={tx("Edit before adding")} onClick={() => openDraft(b)}><Icon name="edit" /></button>
+                <button className="icon-btn active" aria-label={tx("Add")} onClick={async () => { const s = await addOne(b); if (s && results.length === 1) navigate(`/book?id=${s.id}`) }}><Icon name="plus" /></button>
               </div>
             ))}
           </div>
         </>
       )}
 
-      <Label>Other ways</Label>
+      <Label>{tx("Other ways")}</Label>
       <Card>
-        <Row icon="edit" color="#9b51e0" title="Manual entry" sub="Fill in the record yourself" chevron onClick={() => openDraft({})} />
-        <Row icon="upload" color="#24a148" title="Bulk import" sub="CSV, Excel, Calibre, ISBN list, ebooks…" chevron to="/import-export" />
+        <Row icon="edit" color="#9b51e0" title={tx("Manual entry")} sub={tx("Fill in the record yourself")} chevron onClick={() => openDraft({})} />
+        <Row icon="upload" color="#24a148" title={tx("Bulk import")} sub={tx("CSV, Excel, Calibre, ISBN list, ebooks…")} chevron to="/import-export" />
       </Card>
     </Page>
   )

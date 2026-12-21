@@ -4,6 +4,7 @@
 //  - new version detected automatically on GitHub (latest release, otherwise latest tag).
 import { db, uid, now, useLive } from './db'
 import { cfg, APP_VERSION } from './config'
+import { tx } from './i18n'
 
 export async function notify({ id, title, body = '', kind = 'info', link = '' }) {
   const key = id || uid()
@@ -64,7 +65,7 @@ export async function checkFeed() {
         if (it.minVersion && newer(it.minVersion, APP_VERSION)) continue
         if (it.maxVersion && newer(APP_VERSION, it.maxVersion)) continue
         if (await db.notifications.get(`feed:${it.id}`)) continue
-        if (!(await isAuthentic(signedText(it), it.sig))) { console.warn('Unsigned notification ignored', it.id); continue }
+        if (!(await isAuthentic(signedText(it), it.sig))) { console.warn(tx("Unsigned notification ignored"), it.id); continue }
         await notify({ id: `feed:${it.id}`, title: it.title, body: it.body, link: it.link, kind: 'news' })
       }
     } catch { /* source unavailable: retry later */ }
@@ -97,12 +98,12 @@ export async function checkGithubRelease({ force = false } = {}) {
     notes = String(rel.body || '').split('\n').map((l) => l.replace(/^[#*\-\s]+/, '')).filter(Boolean).slice(0, 3).join(' · ')
   } else if (r.status === 404) {
     const t = await fetch(`https://api.github.com/repos/${repo}/tags?per_page=30`, { cache: 'no-store' })
-    if (!t.ok) throw new Error(`GitHub: error ${t.status}`)
+    if (!t.ok) throw new Error(tx('GitHub: error {0}', [t.status]))
     const tags = (await t.json()).map((x) => x.name).filter((n) => /^v?\d+\.\d+/.test(n))
     version = tags.sort((a, b) => (newer(a, b) ? -1 : 1))[0]
     url = version && `https://github.com/${repo}/releases/tag/${version}`
   } else {
-    throw new Error(r.status === 403 ? 'GitHub: too many checks for now, try again later' : `GitHub: error ${r.status}`)
+    throw new Error(r.status === 403 ? tx("GitHub: too many checks for now, try again later") : tx('GitHub: error {0}', [r.status]))
   }
   localStorage.setItem('biblio.gh.lastCheck', String(Date.now()))
   if (!version) return null
@@ -112,8 +113,8 @@ export async function checkGithubRelease({ force = false } = {}) {
   if (!newer(v, APP_VERSION)) return null
   window.dispatchEvent(new Event('update-available'))
   await notify({
-    id: `update:${v}`, kind: 'update', title: `New version ${v} available`,
-    body: `You are using version ${APP_VERSION}.${notes ? ` ${notes}` : ''}`,
+    id: `update:${v}`, kind: 'update', title: tx("New version {0} available", [v]),
+    body: tx("You are using version {0}.{1}", [APP_VERSION, notes ? ` ${notes}` : '']),
     link: (isNativeApp() && apk) || url || '',
   })
   return info

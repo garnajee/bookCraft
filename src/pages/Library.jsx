@@ -8,12 +8,13 @@ import { getSettings, saveSettings } from '../config'
 import { syncLibrary, getSyncStatus } from '../sync/engine'
 import { PROVIDER_INFO } from '../sync/providers'
 import UpdateBanner from '../components/UpdateBanner'
+import { tx } from '../i18n'
 
 const GROUPS = [
-  ['none', 'No grouping'], ['author', 'Author'], ['series', 'Series'], ['genre', 'Genre'],
-  ['shelf', 'Shelf'], ['publisher', 'Publisher'], ['year', 'Publication year'], ['status', 'Reading status'],
+  ['none', tx("No grouping")], ['author', tx("Author")], ['series', tx("Series")], ['genre', tx("Genre")],
+  ['shelf', tx("Shelf")], ['publisher', tx("Publisher")], ['year', tx("Publication year")], ['status', tx("Reading status")],
 ]
-const SORTS = [['added', 'Recently added'], ['title', 'Title'], ['author', 'Author'], ['rating', 'Rating'], ['date', 'Publication date'], ['series', 'Series and volume']]
+const SORTS = [['added', tx("Recently added")], ['title', tx("Title")], ['author', tx("Author")], ['rating', tx("Rating")], ['date', tx("Publication date")], ['series', tx("Series and volume")]]
 
 const surname = (a) => (a || '').trim().split(' ').slice(-1)[0] || ''
 const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true })
@@ -79,13 +80,13 @@ export default function Library() {
     const m = new Map()
     const add = (k, b) => { if (!m.has(k)) m.set(k, []); m.get(k).push(b) }
     for (const b of shown) {
-      if (group === 'author') (b.authors?.length ? b.authors : ['Unknown author']).forEach((a) => add(a, b))
-      else if (group === 'series') add(b.series || 'No series', b)
-      else if (group === 'genre') add(b.genre || 'No genre', b)
-      else if (group === 'shelf') (b.shelves?.length ? b.shelves : ['No shelf']).forEach((s) => add(s, b))
-      else if (group === 'publisher') add(b.publisher || 'Unknown publisher', b)
-      else if (group === 'year') add(String(b.publishedDate || '').slice(0, 4) || 'Unknown date', b)
-      else if (group === 'status') add(b.loanedTo ? 'On loan' : myData(b).read ? 'Read' : 'To read', b)
+      if (group === 'author') (b.authors?.length ? b.authors : [tx("Unknown author")]).forEach((a) => add(a, b))
+      else if (group === 'series') add(b.series || tx("No series"), b)
+      else if (group === 'genre') add(b.genre || tx("No genre"), b)
+      else if (group === 'shelf') (b.shelves?.length ? b.shelves : [tx("No shelf")]).forEach((s) => add(s, b))
+      else if (group === 'publisher') add(b.publisher || tx("Unknown publisher"), b)
+      else if (group === 'year') add(String(b.publishedDate || '').slice(0, 4) || tx("Unknown date"), b)
+      else if (group === 'status') add(b.loanedTo ? tx("On loan") : myData(b).read ? tx("Read") : tx("To read"), b)
     }
     return [...m.entries()].sort((a, b) => collator.compare(a[0], b[0]))
   }, [shown, group])
@@ -93,8 +94,8 @@ export default function Library() {
   const doSync = async () => {
     try {
       const r = await syncLibrary(lib.id)
-      if (!r?.skipped) toast('Library synced')
-      else toast('Set up sync in Settings')
+      if (!r?.skipped) toast(tx("Library synced"))
+      else toast(tx("Set up sync in Settings"))
     } catch (e) { toast(e.message) }
   }
 
@@ -124,8 +125,8 @@ export default function Library() {
   const readOnly = lib.readOnly
   const count = books?.length ?? 0
   const subParts = [`${count} book${count > 1 ? 's' : ''}`]
-  if (lib.role === 'follower') subParts.push('shared with me')
-  if (lib.sync) subParts.push(sync.state === 'syncing' ? 'syncing…' : sync.state === 'error' || sync.state === 'auth' ? 'sync error' : `synced ${timeAgo(lib.sync.lastSync)}`)
+  if (lib.role === 'follower') subParts.push(tx("shared with me"))
+  if (lib.sync) subParts.push(sync.state === 'syncing' ? tx("syncing…") : sync.state === 'error' || sync.state === 'auth' ? tx("sync error") : `synced ${timeAgo(lib.sync.lastSync)}`)
 
   const open = (b) => navigate(`/book?id=${b.id}`)
   const renderBooks = (list) => view === 'list' ? (
@@ -137,7 +138,7 @@ export default function Library() {
             <div className="row-title">{b.title}</div>
             <div className="row-sub">{(b.authors || []).join(', ')}{b.series ? ` · ${b.series}${b.seriesNumber ? ` #${b.seriesNumber}` : ''}` : ''}</div>
           </div>
-          <div className="row-end">{b.loanedTo ? 'On loan' : myData(b).read ? <Icon name="check" size={18} /> : ''}</div>
+          <div className="row-end">{b.loanedTo ? tx("On loan") : myData(b).read ? <Icon name="check" size={18} /> : ''}</div>
         </button>
       ))}
     </div>
@@ -145,7 +146,7 @@ export default function Library() {
     <div className={`grid${view === 'large' ? ' large' : ''}`}>
       {list.map((b) => (
         <BookTile key={b.id} book={b} onClick={() => open(b)}
-          badge={b.loanedTo ? 'On loan' : myData(b).read ? 'Read' : null} badgeOk={!b.loanedTo && myData(b).read}
+          badge={b.loanedTo ? tx("On loan") : myData(b).read ? tx("Read") : null} badgeOk={!b.loanedTo && myData(b).read}
           badgeLeft={b.series && b.seriesNumber ? `#${b.seriesNumber}` : null} />
       ))}
     </div>
@@ -157,10 +158,10 @@ export default function Library() {
       onTitleClick={() => setLibSheet(true)}
       sub={<><span className={`sync-dot ${lib.sync ? sync.state : ''}`} /> {subParts.join(' · ')}</>}
       actions={<>
-        <button className={`icon-btn${searchOpen ? ' active' : ''}`} aria-label="Search" onClick={() => setSearchOpen(!searchOpen)}><Icon name="search" /></button>
-        {lib.sync && <button className="icon-btn" aria-label="Sync" onClick={doSync}><Icon name="refresh" /></button>}
-        <button className="icon-btn" aria-label="Layout" onClick={() => setView(view === 'grid' ? 'large' : view === 'large' ? 'list' : 'grid')}><Icon name={view === 'list' ? 'list' : 'grid'} /></button>
-        <button className="icon-btn" aria-label="Sort and group" onClick={() => setOptSheet(true)}><Icon name="sort" /></button>
+        <button className={`icon-btn${searchOpen ? ' active' : ''}`} aria-label={tx("Search")} onClick={() => setSearchOpen(!searchOpen)}><Icon name="search" /></button>
+        {lib.sync && <button className="icon-btn" aria-label={tx("Sync")} onClick={doSync}><Icon name="refresh" /></button>}
+        <button className="icon-btn" aria-label={tx("Layout")} onClick={() => setView(view === 'grid' ? 'large' : view === 'large' ? 'list' : 'grid')}><Icon name={view === 'list' ? 'list' : 'grid'} /></button>
+        <button className="icon-btn" aria-label={tx("Sort and group")} onClick={() => setOptSheet(true)}><Icon name="sort" /></button>
         <Bell />
       </>}
     >
@@ -168,8 +169,8 @@ export default function Library() {
       {(searchOpen || query) && (
         <div className="search">
           <Icon name="search" />
-          <input autoFocus placeholder="Title, author, ISBN, series…" value={query} onChange={(e) => setQuery(e.target.value)} />
-          {query && <button className="icon-btn" aria-label="Effacer" onClick={() => setQuery('')}><Icon name="close" /></button>}
+          <input autoFocus placeholder={tx("Title, author, ISBN, series…")} value={query} onChange={(e) => setQuery(e.target.value)} />
+          {query && <button className="icon-btn" aria-label={tx("Clear")} onClick={() => setQuery('')}><Icon name="close" /></button>}
         </div>
       )}
 
@@ -185,20 +186,20 @@ export default function Library() {
 
       {count > 0 && (
         <div className="chips">
-          {[['all', 'All'], ['unread', 'To read'], ['read', 'Read'], ['loaned', 'On loan'], ['ebook', 'Ebooks'], ['signed', 'Signed'], ...shelves.map((s) => [`shelf:${s}`, s])].map(([k, l]) => (
+          {[['all', tx("All")], ['unread', tx("To read")], ['read', tx("Read")], ['loaned', tx("On loan")], ['ebook', tx("Ebooks")], ['signed', tx("Signed")], ...shelves.map((s) => [`shelf:${s}`, s])].map(([k, l]) => (
             <button key={k} className={`chip${filter === k ? ' on' : ''}`} onClick={() => setFilter(k)}>{l}</button>
           ))}
         </div>
       )}
 
       {books === null ? null : count === 0 ? (
-        <Empty icon="library" title="Your library is empty" text="Scan a barcode, search for a title or import a list.">
-          {!readOnly && <button className="btn primary" onClick={() => navigate('/add?mode=scan')}><Icon name="scan" size={20} /> Scan</button>}
-          {!readOnly && <button className="btn" onClick={() => navigate('/add?mode=search')}><Icon name="search" size={20} /> Search</button>}
-          {!readOnly && <button className="btn" onClick={() => navigate('/import-export')}><Icon name="upload" size={20} /> Import</button>}
+        <Empty icon="library" title={tx("Your library is empty")} text={tx("Scan a barcode, search for a title or import a list.")}>
+          {!readOnly && <button className="btn primary" onClick={() => navigate('/add?mode=scan')}><Icon name="scan" size={20} /> {tx("Scan")}</button>}
+          {!readOnly && <button className="btn" onClick={() => navigate('/add?mode=search')}><Icon name="search" size={20} /> {tx("Search")}</button>}
+          {!readOnly && <button className="btn" onClick={() => navigate('/import-export')}><Icon name="upload" size={20} /> {tx("Import")}</button>}
         </Empty>
       ) : shown.length === 0 ? (
-        <Empty icon="search" title="No matching book" />
+        <Empty icon="search" title={tx("No matching book")} />
       ) : (
         <>
           {visibleGroups.map(([name, list, total]) => (
@@ -212,35 +213,35 @@ export default function Library() {
       )}
 
       {!readOnly && (
-        <button className="fab" onClick={() => navigate('/add')}><Icon name="plus" /> Add</button>
+        <button className="fab" onClick={() => navigate('/add')}><Icon name="plus" /> {tx("Add")}</button>
       )}
 
-      <Sheet open={libSheet} onClose={() => setLibSheet(false)} title="Libraries">
+      <Sheet open={libSheet} onClose={() => setLibSheet(false)} title={tx("Libraries")}>
         {libs.map((l) => (
           <Row key={l.id} icon={l.role === 'follower' ? 'users' : 'library'} color={l.color} title={l.name}
-            sub={[l.role === 'follower' ? 'Shared with me' : l.followers?.length ? `${l.followers.length} follower(s)` : 'Personal', l.sync ? PROVIDER_INFO[l.sync.provider]?.label : 'On this device'].join(' · ')}
+            sub={[l.role === 'follower' ? tx("Shared with me") : l.followers?.length ? `${l.followers.length} follower(s)` : tx("Personal"), l.sync ? PROVIDER_INFO[l.sync.provider]?.label : tx("On this device")].join(' · ')}
             end={l.id === lib.id ? <Icon name="check" /> : ''}
             onClick={() => { setCurrentLibraryId(l.id); setLibSheet(false) }} />
         ))}
-        <Row icon="plus" color="#8e8e93" title="New library" onClick={async () => {
-          const name = prompt('Name of the new library', 'Shared library')
+        <Row icon="plus" color="#8e8e93" title={tx("New library")} onClick={async () => {
+          const name = prompt(tx("Name of the new library"), tx("Shared library"))
           if (name?.trim()) { const l = await createLibrary(name.trim()); setCurrentLibraryId(l.id); setLibSheet(false) }
         }} />
-        <Row icon="users" color="#24a148" title="Join a shared library" onClick={() => navigate('/share?join=1')} />
+        <Row icon="users" color="#24a148" title={tx("Join a shared library")} onClick={() => navigate('/share?join=1')} />
       </Sheet>
 
-      <Sheet open={optSheet} onClose={() => setOptSheet(false)} title="Display">
-        <Label>Sort by</Label>
+      <Sheet open={optSheet} onClose={() => setOptSheet(false)} title={tx("Display")}>
+        <Label>{tx("Sort by")}</Label>
         <div className="chips" style={{ padding: '0 20px 8px', flexWrap: 'wrap' }}>
           {SORTS.map(([k, l]) => <button key={k} className={`chip${sort === k ? ' on' : ''}`} onClick={() => setSort(k)}>{l}</button>)}
         </div>
-        <Label>Group by</Label>
+        <Label>{tx("Group by")}</Label>
         <div className="chips" style={{ padding: '0 20px 8px', flexWrap: 'wrap' }}>
           {GROUPS.map(([k, l]) => <button key={k} className={`chip${group === k ? ' on' : ''}`} onClick={() => setGroup(k)}>{l}</button>)}
         </div>
-        <Label>Layout</Label>
+        <Label>{tx("Layout")}</Label>
         <div className="chips" style={{ padding: '0 20px 8px' }}>
-          {[['grid', 'Covers'], ['large', 'Large covers'], ['list', 'List']].map(([k, l]) => <button key={k} className={`chip${view === k ? ' on' : ''}`} onClick={() => setView(k)}>{l}</button>)}
+          {[['grid', tx("Covers")], ['large', tx("Large covers")], ['list', tx("List")]].map(([k, l]) => <button key={k} className={`chip${view === k ? ' on' : ''}`} onClick={() => setView(k)}>{l}</button>)}
         </div>
       </Sheet>
     </Page>

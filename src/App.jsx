@@ -16,12 +16,13 @@ import Notifications from './pages/Notifications'
 import OfflineBanner from './components/OfflineBanner'
 import { isNative, popBackHandler } from './platform'
 import { useUnreadCount } from './notifications'
+import { tx } from './i18n'
 
 const NAV = [
-  { to: '/', label: 'Library', icon: 'library', end: true },
-  { to: '/trending', label: 'Trending', icon: 'trending' },
-  { to: '/import-export', label: 'Import/Export', icon: 'swap' },
-  { to: '/settings', label: 'Settings', icon: 'settings' },
+  { to: '/', label: tx("Library"), icon: 'library', end: true },
+  { to: '/trending', label: tx("Trending"), icon: 'trending' },
+  { to: '/import-export', label: tx('Import/Export'), icon: 'swap' },
+  { to: '/settings', label: tx("Settings"), icon: 'settings' },
 ]
 
 // Android back button: first closes the open sheet, otherwise goes back one screen; on the home screen, sends the app to the background.
@@ -54,7 +55,7 @@ function Shell() {
   return (
     <div className="app">
       <OfflineBanner />
-      <nav className="side-nav" aria-label="Navigation">
+      <nav className="side-nav" aria-label={tx("Navigation")}>
         <div className="side-brand"><img src="/icon.svg" alt="" /> BookCraft</div>
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} className={() => `side-item${isActive(n) ? ' active' : ''}`}>
@@ -78,7 +79,7 @@ function Shell() {
           <Route path="*" element={<Library />} />
         </Routes>
       </main>
-      <nav className="bottom-nav" aria-label="Navigation">
+      <nav className="bottom-nav" aria-label={tx("Navigation")}>
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} className={() => `nav-item${isActive(n) ? ' active' : ''}`}>
             <span className="pill"><Icon name={n.icon} />{n.to === '/settings' && unread > 0 && <span className="notif-dot" />}</span>
