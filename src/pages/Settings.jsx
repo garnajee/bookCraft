@@ -45,6 +45,7 @@ export function WebDavSheet({ open, onClose, onDone }) {
   const [user, setUser] = useState(cur.user || '')
   const [password, setPassword] = useState(cur.password || '')
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
   const fullUrl = () => {
     let u = url.trim()
     if (u && !/^https?:\/\//.test(u)) u = 'https://' + u
@@ -54,6 +55,7 @@ export function WebDavSheet({ open, onClose, onDone }) {
   }
   const test = async () => {
     setBusy(true)
+    setError(null)
     const acc = { url: fullUrl(), user: user.trim(), password }
     try {
       await getProvider('webdav', acc).list({ path: '' })
@@ -62,7 +64,7 @@ export function WebDavSheet({ open, onClose, onDone }) {
       onDone?.()
       onClose()
     } catch (e) {
-      toast(`${e.message}${/fetch/i.test(e.message) ? ' (address unreachable or CORS: see the help)' : ''}`)
+      setError(e.kind ? e : { message: e.message, kind: /401|refused/i.test(e.message) ? 'auth' : 'other' })
     }
     setBusy(false)
   }
@@ -78,6 +80,18 @@ export function WebDavSheet({ open, onClose, onDone }) {
         Nextcloud: create an app password in Settings › Security. The full WebDAV address (…/remote.php/dav/files/user/) is worked out automatically.
         {cfg('davProxy') ? ' The Docker server relay is active.' : ''}
       </div>
+      {error && (
+        <div className="hint" style={{ color: 'var(--danger)', paddingTop: 4 }}>
+          {error.message}
+          {error.kind === 'cors' && (
+            <ul style={{ color: 'var(--text2)', margin: '8px 0 0', paddingLeft: 18 }}>
+              <li>Easiest: use the Android app, which is not affected.</li>
+              <li>Docker: set <code>DAV_PROXY_TARGET={(() => { try { return new URL(fullUrl()).origin } catch { return 'https://your-cloud' } })()}</code> in the docker-compose <code>.env</code> and restart.</li>
+              <li>Nextcloud: install the <b>WebAppPassword</b> app and add <code>{window.location.origin}</code> as an allowed origin.</li>
+            </ul>
+          )}
+        </div>
+      )}
     </Sheet>
   )
 }

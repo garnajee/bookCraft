@@ -160,3 +160,31 @@ export async function clearCoverCache() {
   objectUrls.clear()
 }
 export { evict as trimCoverCache }
+
+// Cover already on the device (memory or IndexedDB), without any network request.
+export async function cachedCover(url) {
+  if (!url) return null
+  if (url.startsWith('data:') || url.startsWith('blob:')) return url
+  if (objectUrls.has(url)) return objectUrls.get(url)
+  const c = await db.covers.get(url).catch(() => null)
+  if (!c?.blob) return null
+  const o = URL.createObjectURL(c.blob)
+  objectUrls.set(url, o)
+  return o
+}
+export const peekCover = (url) => objectUrls.get(url) || null
+
+// Background warm-up, a few at a time, so later displays are instant.
+const warmQueue = []
+let warming = 0
+export function warmCovers(urls) {
+  for (const u of urls) if (u && !objectUrls.has(u) && !warmQueue.includes(u)) warmQueue.push(u)
+  const next = () => {
+    while (warming < 3 && warmQueue.length && navigator.onLine) {
+      const u = warmQueue.shift()
+      warming++
+      getCover(u).catch(() => {}).finally(() => { warming--; next() })
+    }
+  }
+  next()
+}

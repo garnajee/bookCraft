@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { olCoverByIsbn } from '../api/books'
-import { getCover } from '../covers'
+import { getCover, cachedCover, peekCover, warmCovers } from '../covers'
 
 const GRADS = [
   ['#3e7bfa', '#6aa1ff'], ['#f2994a', '#f6c26b'], ['#27ae60', '#6fcf97'], ['#9b51e0', '#c38cf0'],
@@ -10,7 +10,53 @@ const hash = (s) => [...(s || '?')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) 
 
 // A cover is always shown: verified image (compressed cache), otherwise a cover generated from the title.
 // The image only loads when it reaches the screen; a temporary network error is retried.
-export default function Cover({ book, badge, badgeLeft, badgeOk, eager }) {
+export default function Cover(props) {
+  return props.direct ? <DirectCover {...props} /> : <CachedCover {...props} />
+}
+
+// Books not in the library (trending, search): the browser loads the image straight away, in parallel,
+// starting with those on screen; a missing or empty image moves on to the next source.
+function DirectCover({ book, badge, badgeLeft, badgeOk, eager }) {
+  const candidates = [...new Set([book.cover, ...(book.covers || []), book.isbn ? olCoverByIsbn(book.isbn) : null].filter(Boolean))]
+  const [idx, setIdx] = useState(0)
+  const [loaded, setLoaded] = useState(false)
+  // A copy already on the device is shown at once; otherwise the browser loads the original.
+  const [local, setLocal] = useState(() => peekCover(candidates[0]))
+  useEffect(() => {
+    setIdx(0); setLoaded(false)
+    let alive = true
+    setLocal(peekCover(candidates[0]))
+    cachedCover(candidates[0]).then((u) => alive && u && setLocal(u))
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book.cover, book.isbn])
+  const src = (idx === 0 && local) || candidates[idx]
+  const [a, b] = GRADS[hash(book.title) % GRADS.length]
+  return (
+    <div className="cover">
+      {!loaded && (src ? <div className="cover-loading" /> : (
+        <div className="cover-ph" style={{ background: `linear-gradient(160deg, ${a}, ${b})` }}>
+          <div className="t">{book.title || 'Untitled'}</div>
+          <div className="a">{(book.authors || [])[0] || ''}</div>
+        </div>
+      ))}
+      {src && (
+        <img key={src} src={src} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" referrerPolicy="no-referrer"
+          fetchpriority={eager ? 'high' : 'auto'} className={`fade${loaded ? ' in' : ''}`}
+          onLoad={(e) => {
+            if (e.currentTarget.naturalWidth < 40) return setIdx((i) => i + 1)
+            setLoaded(true)
+            if (!src.startsWith('blob:')) warmCovers([src]) // kept compressed for next time
+          }}
+          onError={() => { setLoaded(false); setIdx((i) => i + 1) }} />
+      )}
+      {badgeLeft && <span className="badge left">{badgeLeft}</span>}
+      {badge && <span className={`badge${badgeOk ? ' ok' : ''}`}>{badge}</span>}
+    </div>
+  )
+}
+
+function CachedCover({ book, badge, badgeLeft, badgeOk, eager }) {
   const ref = useRef(null)
   const [visible, setVisible] = useState(!!eager)
   const [src, setSrc] = useState(null)
@@ -68,10 +114,10 @@ export default function Cover({ book, badge, badgeLeft, badgeOk, eager }) {
   )
 }
 
-export function BookTile({ book, onClick, badge, badgeLeft, badgeOk }) {
+export function BookTile({ book, onClick, badge, badgeLeft, badgeOk, direct }) {
   return (
     <div className="book" onClick={onClick} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onClick?.()}>
-      <Cover book={book} badge={badge} badgeLeft={badgeLeft} badgeOk={badgeOk} />
+      <Cover book={book} badge={badge} badgeLeft={badgeLeft} badgeOk={badgeOk} direct={direct} />
       <div className="book-title">{book.title || 'Untitled'}</div>
       <div className="book-author">{(book.authors || []).join(', ')}</div>
     </div>

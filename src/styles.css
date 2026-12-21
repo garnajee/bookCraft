@@ -319,3 +319,9 @@ html.native-scan .app { visibility: hidden; }
 .crop-bar button { background: none; border: 0; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; padding: 6px 10px; border-radius: 14px; }
 .crop-bar button.primary { background: var(--accent); padding: 10px 20px; font-size: 15px; font-weight: 600; flex-direction: row; }
 .crop-hint { text-align: center; font-size: 13px; color: #bbb; padding: 10px 16px 0; }
+
+/* Covers loaded straight by the browser: fade in when ready */
+.cover img.fade { position: absolute; inset: 0; opacity: 0; transition: opacity .25s; }
+.cover img.fade.in { opacity: 1; }
+.grid > .book { animation: tileIn .25s ease both; }
+@keyframes tileIn { from { opacity: 0; transform: translateY(6px); } }

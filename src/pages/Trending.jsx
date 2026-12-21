@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { Page, Sheet, Empty, Row, Bell, useToast } from '../components/Ui'
 import Icon from '../components/Icon'
 import Cover, { BookTile, SkeletonGrid } from '../components/Cover'
-import { openLibraryTrending, googleBooksList, lookupIsbn } from '../api/books'
+import { lookupIsbn } from '../api/books'
+import { getCached, isFresh, refresh, loadMore, prefetch, MAX_PAGES } from '../trendingStore'
 import { useCurrentLibrary, addBooks, db, useLive } from '../db'
 import { feedback } from '../platform'
 import { useOnline } from '../components/OfflineBanner'
@@ -15,7 +16,6 @@ const SUBJECTS = [
   ['comics', 'BD & Mangas'], ['juvenile fiction', 'Children'], ['history', 'History'], ['biography', 'Biographies'],
   ['cooking', 'Cooking'], ['self-help', 'Self-help'], ['science', 'Science'], ['travel', 'Travel'],
 ]
-const cache = {}
 
 export default function Trending() {
   const navigate = useNavigate()
@@ -33,52 +33,55 @@ export default function Trending() {
   const ownedTitle = new Set(owned.map((b) => b.title?.toLowerCase()))
   const has = (b) => (b.isbn && ownedIsbn.has(b.isbn)) || ownedTitle.has(b.title?.toLowerCase())
 
-  const [page, setPage] = useState(1)
   const [more, setMore] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [slow, setSlow] = useState(false)
   const online = useOnline()
-  const key = tab === 'trending' ? `ol:${period}` : `gb:${tab}:${subject}:${lang}`
-  const fetchPage = (p) => (tab === 'trending' ? openLibraryTrending(period, p) : googleBooksList(subject, tab === 'new' ? 'newest' : 'relevance', lang, p))
-
   useEffect(() => {
-    if (cache[key]?.items?.length) { setItems(cache[key].items); setPage(cache[key].page); setMore(cache[key].more); return }
+    setSlow(false)
+    if (items !== null) return
+    const t = setTimeout(() => setSlow(true), 3000)
+    return () => clearTimeout(t)
+  }, [items, key])
+  const key = tab === 'trending' ? `ol:${period}` : `gb:${tab}:${subject}:${lang}`
+  const show = (v) => { setItems(v.items); setMore(v.more && v.page < MAX_PAGES) }
+
+  // Instant display from the device copy, background refresh, then the next page fetched ahead.
+  useEffect(() => {
     let live = true
-    setItems(null)
     setError('')
-    setPage(1)
-    setMore(true)
-    fetchPage(1).then((r) => {
-      cache[key] = { items: r, page: 1, more: r.length > 0 }
-      if (live) { setItems(r); setMore(r.length > 0) }
-    }).catch((e) => { if (live) { setError(e.message); setItems([]) } })
+    const cached = getCached(key)
+    if (cached?.items?.length) show(cached)
+    else setItems(null)
+    const after = (v) => {
+      if (!live) return
+      show(v)
+      if (v.page < 2 && v.more) loadMore(key).then((n) => live && n && show(n)).catch(() => {})
+      // The other lists of this tab are prepared quietly.
+      prefetch(tab === 'trending' ? PERIODS.map(([k]) => `ol:${k}`) : SUBJECTS.slice(0, 6).map(([k]) => `gb:${tab}:${k}:${lang}`))
+    }
+    if (isFresh(cached)) after(cached)
+    else if (navigator.onLine) refresh(key).then(after).catch((e) => { if (live && !cached) { setError(e.message); setItems([]) } })
+    else if (!cached) setItems([])
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, online])
 
-  // The rest loads when reaching the bottom of the list.
+  // Next pages load well before reaching the bottom of the list.
   const sentinel = useRef(null)
   useEffect(() => {
-    if (!sentinel.current || !items?.length || !more || loadingMore || page >= 6) return
+    if (!sentinel.current || !items?.length || !more || loadingMore) return
     const io = new IntersectionObserver(async ([e]) => {
       if (!e.isIntersecting) return
       io.disconnect()
       setLoadingMore(true)
-      try {
-        const next = await fetchPage(page + 1)
-        const seen = new Set(items.map((b) => b.isbn || b.title))
-        const add = next.filter((b) => !seen.has(b.isbn || b.title))
-        const all = [...items, ...add]
-        cache[key] = { items: all, page: page + 1, more: add.length > 0 }
-        setItems(all)
-        setPage(page + 1)
-        setMore(add.length > 0)
-      } catch { setMore(false) }
+      try { const v = await loadMore(key); if (v) show(v) } catch { setMore(false) }
       setLoadingMore(false)
-    }, { rootMargin: '500px' })
+    }, { rootMargin: '1500px' })
     io.observe(sentinel.current)
     return () => io.disconnect()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, more, loadingMore, page, key])
+  }, [items, more, loadingMore, key])
 
   const add = async (b) => {
     let full = b
@@ -111,13 +114,13 @@ export default function Trending() {
       </div>
 
       {items === null ? (
-        <SkeletonGrid count={12} label={tab === 'trending' ? 'Looking for trending books…' : 'Searching Google Books…'} />
+        <SkeletonGrid count={12} label={slow ? `${tab === 'trending' ? 'Open Library' : 'Google Books'} is slow to respond, still trying…` : tab === 'trending' ? 'Looking for trending books…' : 'Searching Google Books…'} />
       ) : items.length === 0 ? (
         <Empty icon="trending" title={navigator.onLine ? 'Nothing to show' : 'Offline'} text={navigator.onLine ? (error || 'Try again later.') : 'Trending books will show when the connection is back.'} />
       ) : (
         <div className="grid">
           {items.map((b, i) => (
-            <BookTile key={i} book={b} onClick={() => setSel(b)}
+            <BookTile key={b.isbn || b.sourceId || i} book={b} direct onClick={() => setSel(b)}
               badgeLeft={tab === 'trending' ? `${i + 1}` : null}
               badge={has(b) ? 'Owned' : null} badgeOk />
           ))}
@@ -130,7 +133,7 @@ export default function Trending() {
         {sel && (
           <>
             <div className="detail-hero" style={{ padding: '4px 24px 16px' }}>
-              <div className="cover-wrap" style={{ width: 100 }}><Cover book={sel} /></div>
+              <div className="cover-wrap" style={{ width: 100 }}><Cover book={sel} direct eager /></div>
               <div>
                 <div className="detail-title" style={{ fontSize: 21 }}>{sel.title}</div>
                 <div className="detail-author">{(sel.authors || []).join(', ')}</div>

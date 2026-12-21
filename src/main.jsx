@@ -8,6 +8,7 @@ import { getSettings } from './config'
 import { startFeed } from './notifications'
 import { initNativeOAuth } from './sync/oauth'
 import { trimCoverCache } from './covers'
+import { prefetch } from './trendingStore'
 
 const theme = getSettings().theme
 if (theme && theme !== 'system') document.documentElement.dataset.theme = theme
@@ -18,6 +19,8 @@ ensureDefaultLibrary().then(() => {
   startAutoSync()
   startFeed()
   setTimeout(() => trimCoverCache().catch(() => {}), 5000)
+  // Today’s trending books are ready before the tab is opened.
+  setTimeout(() => prefetch(['ol:daily', 'ol:weekly']), 2500)
 })
 
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.match(/^(localhost|127\.)/)) {

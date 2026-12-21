@@ -43,7 +43,7 @@ The site is then at http://localhost:8080. Variables (`.env` file):
 | `NOTIFY_PUBLIC_KEY` | Public key printed by `node scripts/notify.mjs init` (only signed messages are shown) |
 | `DOCS_URL` | Address of the published documentation, used by the (i) help buttons |
 | `NOTIFICATIONS_URL` | JSON notification feed (default `/notifications.json` of the site, see [docs/notifications.md](docs/notifications.md)) |
-| `DAV_PROXY_TARGET` | Your Nextcloud address (e.g. `https://cloud.example.com`) if the browser is blocked by CORS: WebDAV requests then go through the Docker server |
+| `DAV_PROXY_TARGET` | Your Nextcloud address(es), comma-separated (e.g. `https://cloud.example.com`), when the browser is blocked by CORS: WebDAV requests then go through the Docker server (only these servers). The Android app does not need it. See [docs/sync-and-sharing.md](docs/sync-and-sharing.md) |
 
 Return addresses to register: `https://your-domain/oauth/` (website) and `fr.garnajee.bibliotheque://oauth`
 (Android app, OneDrive and Dropbox). OneDrive/Google sign-in requires HTTPS (or `http://localhost`).

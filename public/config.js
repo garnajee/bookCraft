@@ -10,5 +10,6 @@ window.APP_CONFIG = {
   githubRepo: '',
   notifyPublicKey: '',
   imgProxy: '',
-  davProxy: ''
+  davProxy: '',
+  davProxyHosts: ''
 }

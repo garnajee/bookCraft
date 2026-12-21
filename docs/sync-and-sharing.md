@@ -62,3 +62,24 @@ the id tells them apart. To be the same person on the phone and the website: Set
 ```
 
 Older uncompressed `.json` files are still read; new writes are compressed.
+
+## WebDAV / Nextcloud: “cannot be read by web pages (CORS)” or “Failed to fetch”
+
+A web page may only talk to a server that explicitly allows it (CORS). Nextcloud does not allow it by default, so the
+**website** can be blocked while the server itself works fine. The app now tells you which case applies:
+
+| Message | Cause | Fix |
+|---|---|---|
+| “answers but does not allow web pages to read it (CORS)” | browser restriction | see the three options below |
+| “served over https, so the browser refuses http://…” | mixed content | use the `https://` address of your server |
+| “cannot be reached” | wrong address, server offline, local address not reachable from this device | check the address |
+| “WebDAV credentials refused” | wrong username / app password | create a new app password in Nextcloud › Settings › Security |
+
+Three ways to get past CORS:
+
+1. **Android app**: WebDAV requests are made natively by the phone, CORS does not apply. Nothing to configure.
+2. **Docker relay**: in the docker-compose `.env`, set `DAV_PROXY_TARGET=https://cloud.example.com` (several servers:
+   comma-separated), then `docker compose up -d`. Requests to these servers go through the BookCraft server; only the
+   listed servers can be reached this way.
+3. **Allow the site in Nextcloud**: install the **WebAppPassword** app (Nextcloud › Apps), then in its settings add the
+   BookCraft site address (e.g. `https://books.example.com`) to the allowed WebDAV origins.

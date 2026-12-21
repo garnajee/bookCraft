@@ -63,10 +63,21 @@ export function fromGoogle(item) {
   })
 }
 
-async function getJson(url) {
-  const r = await fetch(url)
-  if (!r.ok) throw new Error(`HTTP ${r.status}`)
-  return r.json()
+// Time limit + one retry: a slow server (Open Library can take 30 s) never blocks the screen forever.
+async function getJson(url, { timeout = 12000, retries = 1 } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    const ctl = new AbortController()
+    const timer = setTimeout(() => ctl.abort(), timeout)
+    try {
+      const r = await fetch(url, { signal: ctl.signal })
+      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      return await r.json()
+    } catch (e) {
+      if (attempt >= retries) throw e.name === 'AbortError' ? new Error('The server is too slow to respond') : e
+    } finally {
+      clearTimeout(timer)
+    }
+  }
 }
 
 async function googleByIsbn(isbn) {
@@ -186,13 +197,13 @@ export function fromOpenLibraryDoc(d) {
 }
 
 // --- Trending (paginated to load while scrolling) ---
-export async function openLibraryTrending(period = 'daily', page = 1) {
-  const j = await getJson(`https://openlibrary.org/trending/${period}.json?limit=24&page=${page}`)
+export async function openLibraryTrending(period = 'daily', page = 1, limit = 12) {
+  const j = await getJson(`https://openlibrary.org/trending/${period}.json?limit=${limit}&page=${page}`)
   return (j.works || []).map(fromOpenLibraryDoc).filter(Boolean)
 }
-export async function googleBooksList(subject, order = 'newest', lang = '', page = 1) {
-  const q = subject ? `subject:${subject}` : 'roman'
-  const j = await gbJson(`${GB}?q=${encodeURIComponent(q)}&orderBy=${order}&maxResults=24&startIndex=${(page - 1) * 24}&printType=books&fields=${encodeURIComponent(GB_FIELDS)}${lang ? `&langRestrict=${lang}` : ''}`)
+export async function googleBooksList(subject, order = 'newest', lang = '', page = 1, limit = 12) {
+  const q = subject ? `subject:${subject}` : 'fiction'
+  const j = await gbJson(`${GB}?q=${encodeURIComponent(q)}&orderBy=${order}&maxResults=${limit}&startIndex=${(page - 1) * limit}&printType=books&fields=${encodeURIComponent(GB_FIELDS)}${lang ? `&langRestrict=${lang}` : ''}`)
   return (j.items || []).map(fromGoogle).filter((b) => b?.cover)
 }
 

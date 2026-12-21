@@ -2,7 +2,7 @@
 // root(), list(folder), mkdir(folder, name), findFile(folder, name), read(file), write(folder, name, text, {file, etag}),
 // share(folder, file, who, role), account(), plus resolve(location) for a follower.
 import { accessToken, getToken, setToken } from './oauth'
-import { cfg } from '../config'
+import { davFetch } from './davHttp'
 
 export class Conflict extends Error { constructor() { super('Conflict: file changed elsewhere'); this.conflict = true } }
 
@@ -29,15 +29,8 @@ function webdav(creds) {
   if (!c?.url) throw Object.assign(new Error('WebDAV account not configured'), { auth: true, provider: 'webdav' })
   const base = c.url.endsWith('/') ? c.url : c.url + '/'
   const baseUrl = new URL(base)
-  const proxy = cfg('davProxy')
-  // With Docker, a local relay avoids the server’s CORS blocks.
-  const toFetchUrl = (abs) => {
-    if (!proxy) return abs
-    const u = new URL(abs)
-    return `${proxy.replace(/\/$/, '')}${u.pathname}${u.search}`
-  }
   const auth = 'Basic ' + btoa(unescape(encodeURIComponent(`${c.user || ''}:${c.password || ''}`)))
-  const req = (path, opts = {}) => fetch(toFetchUrl(new URL(path, base).href), { ...opts, headers: { Authorization: auth, ...(opts.headers || {}) } })
+  const req = (path, opts = {}) => davFetch(new URL(path, base).href, { ...opts, headers: { Authorization: auth, ...(opts.headers || {}) } })
   const rel = (href) => decodeURIComponent(new URL(href, base).pathname).replace(decodeURIComponent(baseUrl.pathname), '')
   const enc = (p) => p.split('/').map(encodeURIComponent).join('/')
 
@@ -99,12 +92,12 @@ function webdav(creds) {
       const body = new URLSearchParams({ path: ncPath, permissions: role === 'read' ? '1' : '15' })
       if (who) { body.set('shareType', '0'); body.set('shareWith', who) } else body.set('shareType', '3')
       const url = `${server}/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json`
-      const r = await fetch(toFetchUrl(url), { method: 'POST', headers: { Authorization: auth, 'OCS-APIRequest': 'true' }, body })
+      const r = await davFetch(url, { method: 'POST', headers: { Authorization: auth, 'OCS-APIRequest': 'true' }, body })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j?.ocs?.meta?.message || `Sharing refused (${r.status})`)
       // A public link must allow writing too.
       if (!who && role !== 'read' && j.ocs?.data?.id) {
-        await fetch(toFetchUrl(`${server}/ocs/v2.php/apps/files_sharing/api/v1/shares/${j.ocs.data.id}?format=json`), {
+        await davFetch(`${server}/ocs/v2.php/apps/files_sharing/api/v1/shares/${j.ocs.data.id}?format=json`, {
           method: 'PUT', headers: { Authorization: auth, 'OCS-APIRequest': 'true' }, body: new URLSearchParams({ permissions: '15' }),
         }).catch(() => {})
       }
@@ -113,7 +106,7 @@ function webdav(creds) {
     async unshare(_folder, permissionId) {
       if (!permissionId) return
       const server = c.url.split('/remote.php/')[0]
-      await fetch(toFetchUrl(`${server}/ocs/v2.php/apps/files_sharing/api/v1/shares/${permissionId}`), { method: 'DELETE', headers: { Authorization: auth, 'OCS-APIRequest': 'true' } })
+      await davFetch(`${server}/ocs/v2.php/apps/files_sharing/api/v1/shares/${permissionId}`, { method: 'DELETE', headers: { Authorization: auth, 'OCS-APIRequest': 'true' } })
     },
   }
 }
