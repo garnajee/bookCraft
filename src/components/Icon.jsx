@@ -1,4 +1,4 @@
-// Icônes au trait, dans l'esprit des pictogrammes One UI.
+// Line icons, in the spirit of One UI pictograms.
 const P = {
   library: <><path d="M5 4h3v16H5z" /><path d="M10 4h3v16h-3z" /><path d="m15.5 5.2 2.9-.8 3.1 15-2.9.8z" /></>,
   trending: <><path d="M3 17 9 11l4 4 8-8" /><path d="M15 7h6v6" /></>,

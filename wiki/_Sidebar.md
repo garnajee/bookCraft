@@ -1,11 +1,11 @@
 **BookCraft**
 
-- [[Accueil|Home]]
-- [[Import et export|Import-et-export]]
+- [[Home|Home]]
+- [[Import and export|Import-and-export]]
 - [[Calibre|Calibre]]
-- [[Format SQLite|Format-SQLite]]
-- [[Synchronisation et partage|Synchronisation-et-partage]]
-- [[Metadonnees et couvertures|Metadonnees-et-couvertures]]
+- [[SQLite format|SQLite-format]]
+- [[Sync and sharing|Sync-and-sharing]]
+- [[Metadata and covers|Metadata-and-covers]]
 - [[Notifications|Notifications]]
-- [[Editeur connexions cloud|Editeur-connexions-cloud]]
-- [[Enregistrer l app chez Google|Enregistrer-l-app-chez-Google]]
+- [[Publisher cloud sign in|Publisher-cloud-sign-in]]
+- [[Register the app with Google|Register-the-app-with-Google]]

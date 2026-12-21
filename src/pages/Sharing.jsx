@@ -20,7 +20,7 @@ export default function Sharing() {
   return <Owner libId={params.get('lib')} />
 }
 
-// ---------- Côté propriétaire ----------
+// ---------- Owner side ----------
 function Owner({ libId }) {
   const toast = useToast()
   const navigate = useNavigate()
@@ -32,20 +32,20 @@ function Owner({ libId }) {
   const [code, setCode] = useState('')
 
   if (lib === undefined) return null
-  if (!lib) return <Page title="Partage" back="/reglages"><Empty title="Bibliothèque introuvable" /></Page>
+  if (!lib) return <Page title="Sharing" back="/settings"><Empty title="Library not found" /></Page>
 
   if (lib.role === 'follower') {
     return (
-      <Page title="Partage" back="/reglages" sub={lib.name}>
+      <Page title="Sharing" back="/settings" sub={lib.name}>
         <Card>
-          <Row icon="user" color="#24a148" title={lib.owner || 'Propriétaire'} sub="Propriétaire : la base est enregistrée sur son cloud" />
-          <Row icon="cloud" color={PROVIDER_INFO[lib.sync?.provider]?.color} title={PROVIDER_INFO[lib.sync?.provider]?.label || '—'} sub={lib.readOnly ? 'Accès en lecture seule' : 'Vous pouvez ajouter et modifier des livres'} />
+          <Row icon="user" color="#24a148" title={lib.owner || 'Owner'} sub="Owner: the database is saved in their cloud" />
+          <Row icon="cloud" color={PROVIDER_INFO[lib.sync?.provider]?.color} title={PROVIDER_INFO[lib.sync?.provider]?.label || '—'} sub={lib.readOnly ? 'Read-only access' : 'You can add and edit books'} />
         </Card>
         <Members lib={lib} />
         {lib.followers?.length > 0 && (
           <>
-            <Label>Accès cloud accordés</Label>
-            <Card>{lib.followers.map((f) => <Row key={f.who} icon="user" color="#8e8e93" title={f.who} sub={f.role === 'read' ? 'Lecture seule' : 'Lecture et écriture'} />)}</Card>
+            <Label>Cloud access granted</Label>
+            <Card>{lib.followers.map((f) => <Row key={f.who} icon="user" color="#8e8e93" title={f.who} sub={f.role === 'read' ? 'Read only' : 'Read and write'} />)}</Card>
           </>
         )}
       </Page>
@@ -62,7 +62,7 @@ function Owner({ libId }) {
       if (!s.file) await syncLibrary(lib.id)
       const fresh = await db.libraries.get(lib.id)
       const r = await p.share(fresh.sync.folder, fresh.sync.file, publicLink ? '' : who.trim(), role)
-      const follower = { who: publicLink ? 'Lien public' : who.trim(), role, permissionId: r.permissionId || '', addedAt: now(), via: fresh.sync.provider }
+      const follower = { who: publicLink ? 'Public link' : who.trim(), role, permissionId: r.permissionId || '', addedAt: now(), via: fresh.sync.provider }
       const followers = [...(fresh.followers || []).filter((f) => f.who !== follower.who), follower]
       await updateLibrary(lib.id, { followers })
       const extra = { role }
@@ -70,74 +70,74 @@ function Owner({ libId }) {
       setCode(makeInvite({ ...fresh, followers }, extra))
       setAdd(false)
       setWho('')
-      toast(publicLink ? 'Lien de partage créé' : `${follower.who} a été invité`)
+      toast(publicLink ? 'Share link created' : `${follower.who} has been invited`)
     } catch (e) { toast(e.message) }
     setBusy(false)
   }
 
   const remove = async (f) => {
-    if (!confirm(`Retirer ${f.who} de la bibliothèque ?`)) return
-    try { await p.unshare(s.folder, f.permissionId) } catch (e) { toast(`Accès à retirer aussi depuis ${PROVIDER_INFO[s.provider].label} : ${e.message}`) }
+    if (!confirm(`Remove ${f.who} from the library?`)) return
+    try { await p.unshare(s.folder, f.permissionId) } catch (e) { toast(`Access must also be removed from ${PROVIDER_INFO[s.provider].label} : ${e.message}`) }
     await updateLibrary(lib.id, { followers: (lib.followers || []).filter((x) => x.who !== f.who) })
   }
 
   const shareCode = async (c) => {
-    const text = `Rejoins ma bibliothèque « ${lib.name} » : dans l’app Bibliothèque › Réglages › Rejoindre une bibliothèque partagée, colle ce code :\n\n${c}`
-    if (navigator.share) navigator.share({ title: 'Bibliothèque partagée', text }).catch(() => {})
-    else { await navigator.clipboard?.writeText(c); toast('Code copié') }
+    const text = `Join my library “${lib.name}”: in the BookCraft app › Settings › Join a shared library, paste this code:\n\n${c}`
+    if (navigator.share) navigator.share({ title: 'Shared library', text }).catch(() => {})
+    else { await navigator.clipboard?.writeText(c); toast('Code copied') }
   }
 
   return (
-    <Page title="Partage" back="/reglages" sub={lib.name}>
+    <Page title="Sharing" back="/settings" sub={lib.name}>
       {!s ? (
-        <Empty icon="cloud" title="Activez d’abord la synchronisation" text="La bibliothèque partagée est enregistrée sur votre cloud : vos abonnés y lisent et écrivent la même base.">
-          <button className="btn primary" onClick={() => navigate(`/cloud?lib=${lib.id}`)}>Choisir un cloud</button>
+        <Empty icon="cloud" title="Turn on sync first" text="The shared library is saved in your cloud: your followers read and write the same database.">
+          <button className="btn primary" onClick={() => navigate(`/cloud?lib=${lib.id}`)}>Choose a cloud</button>
         </Empty>
       ) : (
         <>
           {isRoot(s.folder) && (
-            <Card pad><div className="muted">Pour partager, la bibliothèque doit être dans un dossier dédié (pas à la racine de votre cloud), car c’est ce dossier qui est partagé.</div>
-              <button className="btn primary mt" onClick={() => navigate(`/cloud?lib=${lib.id}`)}>Choisir un dossier</button></Card>
+            <Card pad><div className="muted">To share, the library must be in a dedicated folder (not at the root of your cloud), because that folder is what gets shared.</div>
+              <button className="btn primary mt" onClick={() => navigate(`/cloud?lib=${lib.id}`)}>Choose a folder</button></Card>
           )}
-          <Label>Abonnés</Label>
+          <Label>Followers</Label>
           <Card>
-            <Row icon="user" color={lib.color} title={lib.owner || 'Vous'} sub="Propriétaire · base enregistrée sur votre cloud" />
+            <Row icon="user" color={lib.color} title={lib.owner || 'You'} sub="Owner · database saved in your cloud" />
             {(lib.followers || []).map((f) => (
-              <Row key={f.who} icon={f.who === 'Lien public' ? 'link' : 'user'} color="#24a148" title={f.who}
-                sub={`${f.role === 'read' ? 'Lecture seule' : 'Lecture et écriture'} · depuis le ${new Date(f.addedAt).toLocaleDateString('fr-FR')}`}
-                end={<button className="icon-btn" aria-label={`Retirer ${f.who}`} onClick={() => remove(f)}><Icon name="close" /></button>} />
+              <Row key={f.who} icon={f.who === 'Public link' ? 'link' : 'user'} color="#24a148" title={f.who}
+                sub={`${f.role === 'read' ? 'Read only' : 'Read and write'} · since ${new Date(f.addedAt).toLocaleDateString()}`}
+                end={<button className="icon-btn" aria-label={`Remove ${f.who}`} onClick={() => remove(f)}><Icon name="close" /></button>} />
             ))}
-            <Row icon="plus" color="#3e7bfa" title="Ajouter un abonné" onClick={() => setAdd(true)} disabled={isRoot(s.folder)} />
-            {isDav && <Row icon="link" color="#0082c9" title="Créer un lien de partage (sans compte)" sub="Nextcloud : l’abonné n’a pas besoin de compte" onClick={() => share(true)} disabled={isRoot(s.folder) || busy} />}
+            <Row icon="plus" color="#3e7bfa" title="Add a follower" onClick={() => setAdd(true)} disabled={isRoot(s.folder)} />
+            {isDav && <Row icon="link" color="#0082c9" title="Create a share link (no account needed)" sub="Nextcloud: the follower does not need an account" onClick={() => share(true)} disabled={isRoot(s.folder) || busy} />}
           </Card>
           <Members lib={lib} />
           <Card>
-            <Row icon="share" color="#9b51e0" title="Code d’invitation" sub="À envoyer à vos abonnés pour qu’ils rejoignent la bibliothèque" chevron onClick={() => setCode(makeInvite(lib, { role: 'write' }))} />
+            <Row icon="share" color="#9b51e0" title="Invitation code" sub="Send it to your followers so they can join the library" chevron onClick={() => setCode(makeInvite(lib, { role: 'write' }))} />
           </Card>
-          <div className="hint">L’abonné reçoit l’accès au dossier sur {PROVIDER_INFO[s.provider].label}, puis colle le code dans son application. Chacun peut ensuite ajouter, modifier et prêter des livres : tout est fusionné à chaque synchronisation.</div>
+          <div className="hint">The follower gets access to the folder on {PROVIDER_INFO[s.provider].label}, then pastes the code into their app. Everyone can then add, edit and lend books: everything is merged at each sync.</div>
         </>
       )}
 
-      <Sheet open={add} onClose={() => setAdd(false)} title="Ajouter un abonné"
-        actions={<><button className="btn text" onClick={() => setAdd(false)}>Annuler</button><button className="btn text" disabled={!who.trim() || busy} onClick={() => share(false)}>{busy ? 'Envoi…' : 'Inviter'}</button></>}>
+      <Sheet open={add} onClose={() => setAdd(false)} title="Add a follower"
+        actions={<><button className="btn text" onClick={() => setAdd(false)}>Cancel</button><button className="btn text" disabled={!who.trim() || busy} onClick={() => share(false)}>{busy ? 'Sending…' : 'Invite'}</button></>}>
         <div style={{ padding: '0 8px' }}>
-          <Field label={isDav ? 'Nom d’utilisateur Nextcloud' : `Adresse e-mail du compte ${PROVIDER_INFO[s?.provider]?.label || ''}`} value={who} onChange={setWho} autoFocus />
-          <Field label="Droits" value={role} onChange={setRole} options={[{ value: 'write', label: 'Lecture et écriture' }, { value: 'read', label: 'Lecture seule' }]} />
+          <Field label={isDav ? 'Nextcloud username' : `Follower’s email address · ${PROVIDER_INFO[s?.provider]?.label || ''}`} value={who} onChange={setWho} autoFocus />
+          <Field label="Permissions" value={role} onChange={setRole} options={[{ value: 'write', label: 'Read and write' }, { value: 'read', label: 'Read only' }]} />
         </div>
       </Sheet>
 
-      <Sheet open={!!code} onClose={() => setCode('')} title="Code d’invitation"
-        actions={<><button className="btn text" onClick={() => setCode('')}>Fermer</button><button className="btn text" onClick={() => shareCode(code)}>Envoyer</button></>}>
+      <Sheet open={!!code} onClose={() => setCode('')} title="Invitation code"
+        actions={<><button className="btn text" onClick={() => setCode('')}>Close</button><button className="btn text" onClick={() => shareCode(code)}>Send</button></>}>
         <div style={{ padding: '0 24px' }}>
           <div className="code-box">{code}</div>
-          <div className="hint" style={{ padding: '10px 0 0' }}>Votre abonné colle ce code dans Réglages › Rejoindre une bibliothèque partagée.</div>
+          <div className="hint" style={{ padding: '10px 0 0' }}>Your follower pastes this code in Settings › Join a shared library.</div>
         </div>
       </Sheet>
     </Page>
   )
 }
 
-// ---------- Côté abonné ----------
+// ---------- Follower side ----------
 function Join() {
   const toast = useToast()
   const navigate = useNavigate()
@@ -157,7 +157,7 @@ function Join() {
   const connect = async () => {
     sessionStorage.setItem(PENDING_CODE, code)
     if (invite.provider === 'webdav') return setDav(true)
-    try { await startOAuth(invite.provider); toast('Compte connecté') } catch (e) { toast(e.message) }
+    try { await startOAuth(invite.provider); toast('Account connected') } catch (e) { toast(e.message) }
   }
 
   const join = async () => {
@@ -169,7 +169,7 @@ function Join() {
     let creds
     if (invite.publicDav) { creds = invite.publicDav; folder = { path: '', name: invite.name }; file = { path: invite.fileName, name: invite.fileName } }
     else if (invite.provider === 'webdav' || invite.provider === 'dropbox') {
-      // Le dossier partagé apparaît à la racine du compte de l'abonné.
+      // The shared folder appears at the root of the follower’s account.
       const last = (invite.folder?.path || '').split('/').filter(Boolean).pop() || ''
       folder = { path: invite.provider === 'dropbox' ? `/${last}` : last, name: last }
       file = null
@@ -183,10 +183,10 @@ function Join() {
       await syncLibrary(invite.id)
       sessionStorage.removeItem(PENDING_CODE)
       setCurrentLibraryId(invite.id)
-      toast(`Vous avez rejoint « ${invite.name} »`)
+      toast(`You joined “${invite.name}”`)
       navigate('/')
     } catch (e) {
-      toast(`Fichier non trouvé automatiquement : ${e.message}`)
+      toast(`File not found automatically: ${e.message}`)
       setStep('locate')
     }
   }
@@ -202,13 +202,13 @@ function Join() {
     } catch (e) { toast(e.message) }
   }
 
-  // Nouvel appareil : retrouver sa propre bibliothèque déjà sur le cloud.
+  // New device: find your own library already in the cloud.
   const adopt = async ({ folder, file }) => {
     try {
       const p = getProvider(findProvider)
       const r = await p.read(file)
       const data = await decodeSyncFile(r.bytes)
-      if (data.app !== 'bibliotheque') throw new Error('Ce fichier n’est pas une bibliothèque')
+      if (data.app !== 'bibliotheque') throw new Error('This file is not a library')
       const L = data.library
       let me = ''
       try { const a = await p.account(); me = a.detail || a.name } catch { /* facultatif */ }
@@ -219,32 +219,32 @@ function Join() {
       })
       await syncLibrary(L.id)
       setCurrentLibraryId(L.id)
-      toast(`« ${L.name} » récupérée`)
+      toast(`“${L.name}” restored`)
       navigate('/')
     } catch (e) { toast(e.message) }
   }
 
   return (
-    <Page title="Rejoindre" back="/reglages" sub="Bibliothèque partagée par un autre utilisateur">
+    <Page title="Join" back="/settings" sub="Library shared by another user">
       {step === 'code' && (
         <>
           <Card pad>
-            <textarea className="input" style={{ minHeight: 110, padding: 0, borderRadius: 0 }} placeholder="Collez ici le code d’invitation (BIB1.…)" value={code} onChange={(e) => setCode(e.target.value)} />
+            <textarea className="input" style={{ minHeight: 110, padding: 0, borderRadius: 0 }} placeholder="Paste the invitation code here (BIB1.…)" value={code} onChange={(e) => setCode(e.target.value)} />
           </Card>
-          {code && !invite && <div className="hint" style={{ color: 'var(--danger)' }}>Code non reconnu</div>}
+          {code && !invite && <div className="hint" style={{ color: 'var(--danger)' }}>Code not recognised</div>}
           {invite && (
             <Card>
-              <Row icon="library" color={pickColor(invite.name)} title={invite.name} sub={`Partagée par ${invite.owner || 'un utilisateur'} · ${PROVIDER_INFO[invite.provider].label}${invite.role === 'read' ? ' · lecture seule' : ''}`} />
+              <Row icon="library" color={pickColor(invite.name)} title={invite.name} sub={`Shared by ${invite.owner || 'a user'} · ${PROVIDER_INFO[invite.provider].label}${invite.role === 'read' ? ' · read only' : ''}`} />
               {needsAccount ? (
-                <Row icon="cloud" color={PROVIDER_INFO[invite.provider].color} title={`Se connecter à ${PROVIDER_INFO[invite.provider].label}`} sub="Avec le compte qui a reçu l’invitation" chevron onClick={connect} />
+                <Row icon="cloud" color={PROVIDER_INFO[invite.provider].color} title={`Sign in to ${PROVIDER_INFO[invite.provider].label}`} sub="With the account that received the invitation" chevron onClick={connect} />
               ) : (
-                <Row icon="check" color="#24a148" title="Rejoindre la bibliothèque" onClick={join} />
+                <Row icon="check" color="#24a148" title="Join the library" onClick={join} />
               )}
             </Card>
           )}
-          <Label>Autre appareil</Label>
+          <Label>Another device</Label>
           <Card>
-            <Row icon="refresh" color="#3e7bfa" title="Retrouver une bibliothèque sur mon cloud" sub="Ouvrir le fichier d’une bibliothèque déjà synchronisée" chevron onClick={() => setStep('find')} />
+            <Row icon="refresh" color="#3e7bfa" title="Find a library in my cloud" sub="Open the file of an already synced library" chevron onClick={() => setStep('find')} />
           </Card>
         </>
       )}
@@ -253,9 +253,9 @@ function Join() {
 
       {step === 'locate' && invite && (
         <>
-          <div className="hint">Ouvrez le dossier partagé et touchez le fichier <b>{invite.fileName}</b>.</div>
+          <div className="hint">Open the shared folder and tap the file <b>{invite.fileName}</b>.</div>
           {invite.provider === 'gdrive' && (
-            <Card><Row icon="globe" color="#1fa463" title="Ouvrir le sélecteur Google Drive" chevron onClick={async () => { const f = await pickGoogle('file'); if (f) located({ folder: { id: 'shared', name: 'Partagés' }, file: f }) }} /></Card>
+            <Card><Row icon="globe" color="#1fa463" title="Open the Google Drive picker" chevron onClick={async () => { const f = await pickGoogle('file'); if (f) located({ folder: { id: 'shared', name: 'Shared' }, file: f }) }} /></Card>
           )}
           <FolderPicker provider={invite.provider} creds={invite.publicDav} mode="file" fileName={invite.fileName} onPick={(r) => r.file && located(r)} />
         </>
@@ -264,13 +264,13 @@ function Join() {
       {step === 'find' && (
         findProvider ? (
           <>
-            <div className="hint">Ouvrez le dossier choisi lors de la synchronisation et touchez le fichier bibliotheque-….json.</div>
+            <div className="hint">Open the folder chosen when setting up sync and tap the bibliotheque-….json file.</div>
             <FolderPicker provider={findProvider} mode="file" onPick={(r) => r.file && adopt(r)} />
           </>
         ) : (
           <Card>
             {Object.entries(PROVIDER_INFO).map(([p, info]) => (
-              <Row key={p} icon="cloud" color={info.color} title={info.label} sub={isConnected(p) ? 'Connecté' : 'Connectez d’abord ce compte (Réglages › Comptes cloud)'}
+              <Row key={p} icon="cloud" color={info.color} title={info.label} sub={isConnected(p) ? 'Connected' : 'Connect this account first (Settings › Cloud accounts)'}
                 chevron disabled={!isConnected(p)} onClick={() => setFindProvider(p)} />
             ))}
           </Card>
@@ -282,20 +282,20 @@ function Join() {
   )
 }
 
-// Membres connus de la bibliothèque (pseudo#code), mis à jour à chaque synchronisation.
+// Known library members (nickname#code), updated at each sync.
 function Members({ lib }) {
   const list = Object.entries(lib.members || {}).sort((a, b) => (a[1].role === 'owner' ? -1 : 1) - (b[1].role === 'owner' ? -1 : 1))
   if (!list.length) return null
   return (
     <>
-      <Label>Membres</Label>
+      <Label>Members</Label>
       <Card>
         {list.map(([id, m]) => (
-          <Row key={id} icon="user" color={m.role === 'owner' ? lib.color : '#24a148'} title={`${displayName(m.pseudo, id)}${id === me() ? ' (vous)' : ''}`}
-            sub={m.role === 'owner' ? 'Créateur · la base est sur son cloud' : 'Membre'} />
+          <Row key={id} icon="user" color={m.role === 'owner' ? lib.color : '#24a148'} title={`${displayName(m.pseudo, id)}${id === me() ? ' (you)' : ''}`}
+            sub={m.role === 'owner' ? 'Creator · the database is in their cloud' : 'Member'} />
         ))}
       </Card>
-      <div className="hint">Chacun voit qui a lu quel livre et les notes de chacun ; seules vos propres lectures et notes sont modifiables par vous.</div>
+      <div className="hint">Everyone sees who read which book and everyone’s ratings; only your own reading and ratings can be changed by you.</div>
     </>
   )
 }

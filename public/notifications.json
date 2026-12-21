@@ -1,12 +1,12 @@
 {
   "latestVersion": "1.1.0",
-  "updateUrl": "",
+  "updateUrl": "https://github.com/garnajee/bookCraft/releases",
   "items": [
     {
-      "id": "bienvenue-1.1",
+      "id": "welcome-1.1",
       "date": "2026-12-17",
-      "title": "Bienvenue dans la version 1.1",
-      "body": "Pseudo et lecture par utilisateur dans les bibliothèques partagées, choix de la source des métadonnées, cache des couvertures, centre de notifications.",
+      "title": "Welcome to version 1.1",
+      "body": "Nicknames and per-user reading in shared libraries, metadata source choice, cover cache, notification centre.",
       "link": ""
     }
   ]

@@ -1,6 +1,6 @@
 {
-  "name": "Bibliothèque",
-  "short_name": "Bibliothèque",
+  "name": "BookCraft",
+  "short_name": "BookCraft",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f6f6f6",

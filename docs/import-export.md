@@ -1,45 +1,44 @@
-# Importer et exporter
+# Import and export
 
-Écran **Import/Export**. L'import se fait dans la bibliothèque affichée. Deux options s'appliquent à tous les imports :
+**Import/Export** screen. Imports go into the library currently shown. Two options apply to every import:
 
-- **Ignorer les doublons** : un livre dont l'ISBN (ou l'identifiant) existe déjà n'est pas réimporté.
-- **Compléter les fiches en ligne** : pour chaque ligne qui a un ISBN, les champs manquants et la couverture sont récupérés
-  (Google Books d'abord, Open Library en complément ; ordre réglable).
+- **Skip duplicates**: a book whose ISBN (or id) already exists is not imported again.
+- **Complete records online**: for each row with an ISBN, missing fields and the cover are fetched
+  (Google Books first, Open Library as a complement; the order can be changed).
 
-## CSV et Excel
+## CSV and Excel
 
-Formats acceptés : `.csv` / `.tsv` (UTF-8, séparateur virgule, point-virgule ou tabulation), `.xlsx`, `.xls`, `.ods`, `.numbers`
-(première feuille). La première ligne contient les noms de colonnes ; l'ordre n'a pas d'importance et la casse est ignorée.
+Accepted: `.csv` / `.tsv` (UTF-8, comma, semicolon or tab separator), `.xlsx`, `.xls`, `.ods`, `.numbers` (first sheet).
+The first row holds the column names; order does not matter and case is ignored. English and French names are recognised.
 
-| Champ | Colonnes reconnues | Format |
+| Field | Recognised columns | Format |
 |---|---|---|
-| Identifiant | `book_uuid`, `uuid`, `id` | facultatif ; un identifiant connu met à jour au lieu de dupliquer |
-| Titre | `title`, `titre`, `book title`, `nom` | **titre ou ISBN obligatoire** |
-| Sous-titre | `subtitle`, `sous-titre` | |
-| Auteurs | `author_details`, `authors`, `author`, `auteurs`, `auteur`, `author l-f` | plusieurs : séparés par `;`, `&` ou `\|` (format Book Catalogue « Nom, Prénom\|… ») |
-| ISBN | `isbn13`, `isbn`, `isbn10`, `ean`, `identifiers` (`isbn:978…`) | ISBN-10 ou ISBN-13, tirets acceptés, converti en ISBN-13 |
-| Éditeur | `publisher`, `éditeur`, `editeur` | |
-| Date | `date_published`, `pubdate`, `published_date`, `année`, `date`… | AAAA ou AAAA-MM-JJ |
-| Pages | `pages`, `number of pages`, `nombre de pages` | nombre |
-| Série | `series_details`, `series`, `série`, `collection` | `Nom (#3)` reconnu |
-| Tome | `series_index`, `series_number`, `tome`, `volume` | |
-| Genre | `genre`, `tags`, `categories`, `catégorie` | premier élément gardé |
-| Langue | `language`, `languages`, `langue` | `fr`, `fre`, `en`… |
-| Résumé | `description`, `comments`, `résumé` | HTML retiré |
+| Id | `book_uuid`, `uuid`, `id` | optional; a known id updates instead of duplicating |
+| Title | `title`, `titre`, `book title`, `nom` | **title or ISBN required** |
+| Subtitle | `subtitle`, `sous-titre` | |
+| Authors | `author_details`, `authors`, `author`, `auteurs`, `auteur`, `author l-f` | several: separated by `;`, `&` or `\|` (Book Catalogue format “Last, First\|…”) |
+| ISBN | `isbn13`, `isbn`, `isbn10`, `ean`, `identifiers` (`isbn:978…`) | ISBN-10 or ISBN-13, dashes allowed, converted to ISBN-13 |
+| Publisher | `publisher`, `éditeur`, `editeur` | |
+| Date | `date_published`, `pubdate`, `published_date`, `year published`, `date`… | YYYY or YYYY-MM-DD |
+| Pages | `pages`, `number of pages`, `nombre de pages` | number |
+| Series | `series_details`, `series`, `série`, `collection` | `Name (#3)` recognised |
+| Volume | `series_index`, `series_number`, `tome`, `volume` | |
+| Genre | `genre`, `tags`, `categories`, `catégorie` | first item kept |
+| Language | `language`, `languages`, `langue` | `en`, `fr`, `fre`… |
+| Summary | `description`, `comments`, `résumé` | HTML removed |
 | Notes | `notes`, `private notes`, `my review` | |
-| Note | `rating`, `my rating`, `note` | 0 à 5 (sur 10 : divisé par 2) |
-| Lu | `read`, `lu`, `exclusive shelf` | `1`, `oui`, `true`, `read` |
-| Lecture | `read_start`, `read_end`, `date read` | |
-| Étagères | `bookshelf`, `bookshelves`, `shelves`, `étagères` | séparées par `;`, `\|` ou `,` |
-| Emplacement, format, prix | `location`, `format`, `price` / `list_price` | |
-| Dédicacé | `signed` | `1` / `0` |
-| Prêté à | `loaned_to`, `prêté à` | |
-| Couverture | `cover`, `cover_url`, `thumbnail` | adresse http(s) ; vérifiée à l'affichage |
+| Rating | `rating`, `my rating`, `note` | 0 to 5 (out of 10: divided by 2) |
+| Read | `read`, `lu`, `exclusive shelf` | `1`, `yes`, `true`, `read` |
+| Reading dates | `read_start`, `read_end`, `date read` | |
+| Shelves | `bookshelf`, `bookshelves`, `shelves`, `étagères` | separated by `;`, `\|` or `,` |
+| Location, format, price | `location`, `format`, `price` / `list_price` | |
+| Signed | `signed` | `1` / `0` |
+| Lent to | `loaned_to`, `loaned to` | |
+| Cover | `cover`, `cover_url`, `thumbnail` | http(s) address; checked when displayed |
 
-Les colonnes **lu / note / dates de lecture** importées deviennent **vos** données personnelles (voir
-[synchronisation-partage.md](synchronisation-partage.md)).
+Imported **read / rating / reading dates** become **your** personal data (see [sync-and-sharing.md](sync-and-sharing.md)).
 
-Exemple minimal :
+Minimal example:
 
 ```csv
 isbn
@@ -49,46 +48,46 @@ isbn
 
 ## Book Catalogue
 
-Dans l'application Book Catalogue : menu **Administration › Exporter des livres** (« Export Books »). Le fichier `export.csv`
-est créé dans le dossier `bookCatalogue` du stockage du téléphone. Importez-le tel quel. L'export « Format Book Catalogue »
-produit un fichier aux mêmes colonnes (noms de colonnes reconstitués d'après les exports publics : à vérifier sur votre version).
+In the Book Catalogue app: menu **Administration › Export Books**. The `export.csv` file is created in the
+`bookCatalogue` folder of the phone storage. Import it as is. The “Book Catalogue format” export produces a file with the
+same columns (column names reconstructed from public exports: check them against your version).
 
 ## Goodreads
 
-« My Books › Import and export › Export Library » : le CSV obtenu est reconnu (colonnes `Title`, `Author`, `ISBN13`,
+“My Books › Import and export › Export Library”: the CSV is recognised (columns `Title`, `Author`, `ISBN13`,
 `My Rating`, `Exclusive Shelf`, `Bookshelves`, `Date Read`).
 
-## Liste d'ISBN
+## ISBN list
 
-Collez des ISBN-10 ou ISBN-13 (un par ligne, ou dans n'importe quel texte), ou importez un fichier `.txt`. Chaque ISBN est validé
-par sa clé de contrôle, converti en ISBN-13, puis recherché (4 requêtes en parallèle). Les ISBN introuvables sont affichés à la fin.
+Paste ISBN-10 or ISBN-13 (one per line, or inside any text), or import a `.txt` file. Each ISBN is validated with its
+check digit, converted to ISBN-13, then looked up (4 requests in parallel). ISBNs that cannot be found are listed at the end.
 
 ## Ebooks
 
-EPUB : titre, auteurs, ISBN, éditeur, date, langue, résumé, sujet et couverture sont lus dans le fichier (`META-INF/container.xml`
-puis le fichier OPF). PDF, MOBI, AZW/AZW3, FB2, CBZ/CBR : le nom du fichier sert de titre. Les fichiers restent sur l'appareil
-(IndexedDB) et ne sont pas synchronisés ; l'export « Ebooks joints » produit une archive ZIP.
+EPUB: title, authors, ISBN, publisher, date, language, summary, subject and cover are read from the file
+(`META-INF/container.xml`, then the OPF file). PDF, MOBI, AZW/AZW3, FB2, CBZ/CBR: the file name is used as the title.
+Files stay on the device (IndexedDB) and are not synced; the “Attached ebooks” export produces a ZIP archive.
 
-## Sauvegarde JSON
+## JSON backup
 
 ```json
 { "app": "bibliotheque", "version": 1, "savedAt": 1765900000000,
-  "libraries": [ { "id": "…", "name": "Ma bibliothèque", "shelves": [], "members": {} } ],
-  "books": [ { "id": "…", "libraryId": "…", "title": "…", "userData": { "<idProfil>": { "read": true, "rating": 4 } } } ] }
+  "libraries": [ { "id": "…", "name": "My library", "shelves": [], "members": {} } ],
+  "books": [ { "id": "…", "libraryId": "…", "title": "…", "userData": { "<profileId>": { "read": true, "rating": 4 } } } ] }
 ```
 
-La restauration fusionne : pour chaque bibliothèque et chaque livre, la version la plus récente (`updatedAt`) est gardée.
-Un JSON contenant simplement un tableau de livres (ou `{ "books": [...] }`) est aussi accepté.
+Restoring merges: for each library and each book, the most recent version (`updatedAt`) is kept.
+A JSON file holding just an array of books (or `{ "books": [...] }`) is also accepted.
 
 ## Exports
 
-| Export | Contenu |
+| Export | Content |
 |---|---|
-| CSV, Excel, ODS | toutes les colonnes ci-dessus (noms anglais), vos lu/note |
-| Format Book Catalogue | colonnes de l'export Book Catalogue |
-| Calibre (CSV) | `title, authors (A & B), isbn, publisher, pubdate, series, series_index, tags, comments, rating (sur 10), languages, identifiers` |
-| Liste d'ISBN | un ISBN-13 par ligne (pour Calibre « Ajouter à partir des ISBN ») |
-| SQLite | voir [sqlite.md](sqlite.md) |
-| JSON | les livres de la bibliothèque |
-| Ebooks joints | ZIP des fichiers |
-| Sauvegarde complète | toutes les bibliothèques (voir plus haut) |
+| CSV, Excel, ODS | all the columns above (English names), your read/rating |
+| Book Catalogue format | Book Catalogue export columns |
+| Calibre (CSV) | `title, authors (A & B), isbn, publisher, pubdate, series, series_index, tags, comments, rating (out of 10), languages, identifiers` |
+| ISBN list | one ISBN-13 per line (for Calibre “Add from ISBN”) |
+| SQLite | see [sqlite.md](sqlite.md) |
+| JSON | the library’s books |
+| Attached ebooks | ZIP of the files |
+| Full backup | every library (see above) |

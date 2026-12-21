@@ -8,19 +8,19 @@ services:
     ports:
       - "8080:80"
     environment:
-      # Clé Google Books (facultative : sans clé, l'API reste utilisable avec un quota réduit)
+      # Google Books key (required: Google refuses keyless requests)
       GOOGLE_BOOKS_KEY: ${GOOGLE_BOOKS_KEY:-}
-      # Identifiants d'application pour la connexion aux clouds (voir README)
+      # App IDs for cloud sign-in (see docs/publisher.md)
       ONEDRIVE_CLIENT_ID: ${ONEDRIVE_CLIENT_ID:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       DROPBOX_APP_KEY: ${DROPBOX_APP_KEY:-}
-      # Adresse de la documentation (dépôt GitHub) et du flux de notifications (JSON)
+      # Documentation address (GitHub repository) and notification feed (JSON)
       DOCS_URL: ${DOCS_URL:-}
       NOTIFICATIONS_URL: ${NOTIFICATIONS_URL:-}
-      # Dépôt GitHub (compte/depot) : notification automatique des nouvelles versions et messages de l'auteur
+      # GitHub repository (account/repo): automatic new-version notice and author messages
       GITHUB_REPO: ${GITHUB_REPO:-}
-      # Clé publique affichée par « node scripts/notify.mjs init » (seuls les messages signés sont affichés)
+      # Public key printed by “node scripts/notify.mjs init” (only signed messages are shown)
       NOTIFY_PUBLIC_KEY: ${NOTIFY_PUBLIC_KEY:-}
       GOOGLE_NATIVE_CLIENT_ID: ${GOOGLE_NATIVE_CLIENT_ID:-}
-      # Adresse de votre Nextcloud/WebDAV si le navigateur est bloqué (CORS), ex. https://cloud.exemple.fr
+      # Your Nextcloud/WebDAV address if the browser is blocked (CORS), e.g. https://cloud.example.com
       DAV_PROXY_TARGET: ${DAV_PROXY_TARGET:-}

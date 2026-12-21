@@ -1,52 +1,50 @@
-# Enregistrer l'app auprès de Google (Google Books + Google Drive)
+# Register the app with Google (Google Books + Google Drive)
 
-À faire **une seule fois** par l'éditeur de l'app, avec un compte Google. Gratuit. Les utilisateurs n'auront ensuite qu'à
-toucher « Se connecter ».
+Done **once** by the app publisher, with a Google account. Free. Users then only tap “Sign in”.
 
-## 1. Créer le projet
+## 1. Create the project
 
-1. Ouvrez <https://console.cloud.google.com/> et connectez-vous.
-2. En haut, menu des projets › **Nouveau projet** › nom « Bibliothèque » › **Créer**, puis sélectionnez-le.
+1. Open <https://console.cloud.google.com/> and sign in.
+2. At the top, project menu › **New project** › name “BookCraft” › **Create**, then select it.
 
-## 2. Activer les API
+## 2. Enable the APIs
 
-**API et services › Bibliothèque**, cherchez puis **Activer** :
-- **Books API** (recherche de livres) ;
-- **Google Drive API** (synchronisation) ;
-- **Google Picker API** (choix du dossier dans l'interface Google).
+**APIs & Services › Library**, search and **Enable**:
+- **Books API** (book search);
+- **Google Drive API** (sync);
+- **Google Picker API** (choosing the folder in Google’s interface).
 
-## 3. Clé API (Google Books et sélecteur)
+## 3. API key (Google Books and picker)
 
-1. **API et services › Identifiants › Créer des identifiants › Clé API**.
-2. **Modifier la clé** › *Restrictions relatives aux applications* : « Sites web », ajoutez `https://votre-site/*`
-   (et `https://localhost/*` pour l'app Android) ; *Restrictions relatives aux API* : Books API et Google Picker API.
-3. Mettez la clé dans `app/.env` : `VITE_GOOGLE_BOOKS_KEY=…` (et `GOOGLE_BOOKS_KEY=…` pour Docker).
+1. **APIs & Services › Credentials › Create credentials › API key**.
+2. **Edit the key** › *Application restrictions*: “Websites”, add `https://your-site/*` (and `https://localhost/*` for the
+   Android app); *API restrictions*: Books API and Google Picker API.
+3. Put the key in `app/.env`: `VITE_GOOGLE_BOOKS_KEY=…` (and `GOOGLE_BOOKS_KEY=…` for Docker).
 
-## 4. Écran de consentement OAuth
+## 4. OAuth consent screen
 
-1. **API et services › Écran de consentement OAuth** (ou « Google Auth Platform › Présentation › Commencer »).
-2. Nom de l'app « Bibliothèque », e-mail d'assistance, type d'utilisateurs **Externe**.
-3. **Accès aux données › Ajouter des champs d'application** : `…/auth/drive` (Google Drive), `email`, `profile`.
-4. **Audience › Utilisateurs test** : ajoutez votre adresse Gmail et celles des personnes avec qui vous partagez.
-   (Tant que l'app est « En test », seuls ces comptes peuvent se connecter. Pour l'ouvrir à tous : **Publier l'application**,
-   Google demande alors une vérification car le droit Drive complet est « restreint ».)
+1. **APIs & Services › OAuth consent screen** (or “Google Auth Platform › Overview › Get started”).
+2. App name “BookCraft”, support email, user type **External**.
+3. **Data access › Add scopes**: `…/auth/drive` (Google Drive), `email`, `profile`.
+4. **Audience › Test users**: add your Gmail address and those of the people you share with.
+   (While the app is “In testing”, only these accounts can sign in. To open it to everyone: **Publish app**;
+   Google then requires a verification because full Drive access is “restricted”.)
 
-## 5. ID client pour le site web
+## 5. Client ID for the website
 
-1. **Identifiants › Créer des identifiants › ID client OAuth** › type **Application Web**.
-2. *Origines JavaScript autorisées* : `https://votre-site` (et `http://localhost:8080` pour tester avec Docker en local).
-3. *URI de redirection autorisés* : `https://votre-site/oauth/` (et `http://localhost:8080/oauth/`).
-4. Copiez l'ID (`….apps.googleusercontent.com`) dans `app/.env` : `VITE_GOOGLE_CLIENT_ID=…` (Docker : `GOOGLE_CLIENT_ID=…`).
+1. **Credentials › Create credentials › OAuth client ID** › type **Web application**.
+2. *Authorized JavaScript origins*: `https://your-site` (and `http://localhost:8080` to test Docker locally).
+3. *Authorized redirect URIs*: `https://your-site/oauth/` (and `http://localhost:8080/oauth/`).
+4. Copy the ID (`….apps.googleusercontent.com`) into `app/.env`: `VITE_GOOGLE_CLIENT_ID=…` (Docker: `GOOGLE_CLIENT_ID=…`).
 
-## 6. ID client pour l'app Android
+## 6. Client ID for the Android app
 
-1. **Créer des identifiants › ID client OAuth** › type **iOS** (c'est voulu : ce type accepte le retour vers l'app sans secret).
-2. *ID du bundle* : `fr.garnajee.bibliotheque`.
-3. Copiez l'ID dans `app/.env` : `VITE_GOOGLE_NATIVE_CLIENT_ID=…`, puis construisez l'APK avec
-   `GOOGLE_NATIVE_CLIENT_ID=<le même ID> npm run android:apk` (l'adresse de retour
-   `com.googleusercontent.apps.<id>:/oauth2redirect` est configurée automatiquement).
+1. **Create credentials › OAuth client ID** › type **iOS** (on purpose: this type allows returning to the app without a secret).
+2. *Bundle ID*: `fr.garnajee.bibliotheque`.
+3. Copy the ID into `app/.env`: `VITE_GOOGLE_NATIVE_CLIENT_ID=…`, then build the APK with
+   `GOOGLE_NATIVE_CLIENT_ID=<same ID> npm run android:apk` (the return address
+   `com.googleusercontent.apps.<id>:/oauth2redirect` is configured automatically).
 
-## 7. Reconstruire
+## 7. Rebuild
 
-`npm run build` (site), `npm run android:apk` (app). Dans Réglages › Comptes cloud, Google Drive affiche alors
-« Se connecter ».
+`npm run build` (website), `npm run android:apk` (app). In Settings › Cloud accounts, Google Drive then shows “Sign in”.

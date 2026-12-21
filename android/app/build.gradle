@@ -15,7 +15,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 2
         versionName "1.1.0"
-        // Google Drive : schéma inversé de l'ID client natif (variable d'environnement GOOGLE_NATIVE_CLIENT_ID).
+        // Google Drive: reversed native client ID scheme (GOOGLE_NATIVE_CLIENT_ID environment variable).
         def googleId = (System.getenv("GOOGLE_NATIVE_CLIENT_ID") ?: "non-configure").replace(".apps.googleusercontent.com", "")
         manifestPlaceholders = [googleAuthScheme: "com.googleusercontent.apps." + googleId]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

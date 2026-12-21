@@ -1,4 +1,4 @@
-// Réglages : valeurs saisies dans l'app > config.js (Docker) > variables de build.
+// Settings: values entered in the app > config.js (Docker) > build variables.
 const runtime = (typeof window !== 'undefined' && window.APP_CONFIG) || {}
 const LS_KEY = 'biblio.settings'
 
@@ -7,17 +7,17 @@ export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSIO
 
 const DEFAULTS = {
   googleBooksKey: import.meta.env.VITE_GOOGLE_BOOKS_KEY || '',
-  // Identifiants d'application de l'éditeur, intégrés à la construction : l'utilisateur n'a rien à saisir,
-  // il clique sur « Se connecter » et se connecte sur la page officielle du service.
+  // Publisher app IDs, built in at build time: the user has nothing to enter,
+  // they click “Sign in” and sign in on the service’s official page.
   onedriveClientId: import.meta.env.VITE_ONEDRIVE_CLIENT_ID || '',
   googleClientId: import.meta.env.VITE_GOOGLE_CLIENT_ID || '',
   googleNativeClientId: import.meta.env.VITE_GOOGLE_NATIVE_CLIENT_ID || '',
   dropboxAppKey: import.meta.env.VITE_DROPBOX_APP_KEY || '',
-  // Dépôt GitHub (compte/depot) : nouvelles versions (releases/tags) et messages de l'auteur.
+  // GitHub repository (account/repo): new versions (releases/tags) and messages from the author.
   githubRepo: import.meta.env.VITE_GITHUB_REPO || 'garnajee/bookCraft',
   githubBranch: import.meta.env.VITE_GITHUB_BRANCH || 'main',
   notifyPublicKey: import.meta.env.VITE_NOTIFY_PUBLIC_KEY || '',
-  // Adresse de la documentation (dépôt GitHub) et du flux de notifications : à renseigner quand le dépôt sera publié.
+  // Documentation address (GitHub repository) and notification feed.
   docsUrl: import.meta.env.VITE_DOCS_URL || 'https://github.com/garnajee/bookCraft/blob/main',
   notificationsUrl: import.meta.env.VITE_NOTIFICATIONS_URL || '/notifications.json',
 }

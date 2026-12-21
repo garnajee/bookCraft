@@ -52,10 +52,10 @@ export default function ImportExport() {
           b.id = crypto.randomUUID()
           ebookFiles.set(b.id, f)
           books.push(b)
-        } else toast(`Format non pris en charge : ${f.name}`)
+        } else toast(`Unsupported format: ${f.name}`)
       }
-      if (!books.length) return toast('Aucun livre trouvé dans ce fichier')
-      setPending({ books, files: ebookFiles, label: files.length === 1 ? files[0].name : `${files.length} fichiers` })
+      if (!books.length) return toast('No book found in this file')
+      setPending({ books, files: ebookFiles, label: files.length === 1 ? files[0].name : `${files.length} files` })
     } catch (e) { toast(e.message) }
   }
 
@@ -69,13 +69,13 @@ export default function ImportExport() {
     const skipped = books.length - list.length
     if (complete) {
       const todo = list.filter((b) => b.isbn && (!b.title || !b.cover || !b.authors?.length))
-      setProgress({ done: 0, total: todo.length, label: 'Complément des fiches' })
+      setProgress({ done: 0, total: todo.length, label: 'Completing records' })
       let done = 0
       await pool(todo, 4, async (b) => {
         try {
           const r = await lookupIsbn(b.isbn)
           if (r) for (const [k, v] of Object.entries(r)) if (v && (!b[k] || (Array.isArray(b[k]) && !b[k].length))) b[k] = v
-        } catch { /* on garde la ligne telle quelle */ }
+        } catch { /* keep the row as is */ }
         setProgress((p) => ({ ...p, done: ++done }))
       })
     }
@@ -86,20 +86,20 @@ export default function ImportExport() {
       if (f) await db.files.put({ bookId: b.id, name: f.name, blob: f, size: f.size })
     }
     setProgress(null)
-    toast(`${saved.length} livre(s) importé(s)${skipped ? `, ${skipped} doublon(s) ignoré(s)` : ''}`)
-    notify({ title: `Import terminé : ${saved.length} livre(s)`, body: `Dans « ${lib.name} »${skipped ? ` · ${skipped} doublon(s) ignoré(s)` : ''}`, kind: 'info', link: '/' })
+    toast(`${saved.length} book(s) imported${skipped ? `, ${skipped} duplicate(s) skipped` : ''}`)
+    notify({ title: `Import finished: ${saved.length} book(s)`, body: `In “${lib.name}”${skipped ? ` · ${skipped} duplicate(s) skipped` : ''}`, kind: 'info', link: '/' })
   }
 
   const runIsbnList = async () => {
     const isbns = extractIsbns(isbnText)
-    if (!isbns.length) return toast('Aucun ISBN valide trouvé')
+    if (!isbns.length) return toast('No valid ISBN found')
     setIsbnOpen(false)
     const existing = new Set((await liveBooks(lib.id)).map((b) => b.isbn))
     const todo = skipDup ? isbns.filter((i) => !existing.has(i)) : isbns
     const found = []
     const missing = []
     let done = 0
-    setProgress({ done: 0, total: todo.length, label: 'Recherche des ISBN' })
+    setProgress({ done: 0, total: todo.length, label: 'Looking up ISBNs' })
     await pool(todo, 4, async (isbn) => {
       try {
         const r = await lookupIsbn(isbn)
@@ -109,13 +109,13 @@ export default function ImportExport() {
     })
     await addBooks(lib.id, found)
     setProgress(null)
-    setIsbnText(missing.length ? `ISBN non trouvés :\n${missing.join('\n')}` : '')
-    toast(`${found.length} livre(s) ajouté(s)${missing.length ? `, ${missing.length} introuvable(s)` : ''}${isbns.length - todo.length ? `, ${isbns.length - todo.length} déjà présent(s)` : ''}`)
+    setIsbnText(missing.length ? `ISBNs not found:\n${missing.join('\n')}` : '')
+    toast(`${found.length} book(s) added${missing.length ? `, ${missing.length} not found` : ''}${isbns.length - todo.length ? `, ${isbns.length - todo.length} already present` : ''}`)
     if (missing.length) setIsbnOpen(true)
   }
 
   const restoreBackup = async (backup) => {
-    if (!confirm(`Restaurer ${backup.libraries.length} bibliothèque(s) et ${backup.books.length} livre(s) ? Les fiches les plus récentes sont conservées.`)) return
+    if (!confirm(`Restore ${backup.libraries.length} library(ies) and ${backup.books.length} book(s)? The most recent records are kept.`)) return
     await db.transaction('rw', db.libraries, db.books, async () => {
       for (const l of backup.libraries) {
         const cur = await db.libraries.get(l.id)
@@ -126,18 +126,18 @@ export default function ImportExport() {
         if (!cur || (b.updatedAt || 0) > (cur.updatedAt || 0)) await db.books.put(b)
       }
     })
-    toast('Sauvegarde restaurée')
+    toast('Backup restored')
   }
 
-  // Les colonnes lu / note / dates exportées sont celles de l'utilisateur actuel.
+  // Exported read / rating / date columns are those of the current user.
   const exportBooks = async () => {
     const list = allLibs ? (await db.books.toArray()).filter((b) => !b.deleted) : await liveBooks(lib.id)
     return list.map((b) => ({ ...b, ...myData(b) }))
   }
-  const base = allLibs ? `bibliotheques_${stamp()}` : `${safe(lib.name)}_${stamp()}`
+  const base = allLibs ? `libraries_${stamp()}` : `${safe(lib.name)}_${stamp()}`
   const exp = async (kind) => {
     const books = await exportBooks()
-    if (!books.length && kind !== 'backup') return toast('Aucun livre à exporter')
+    if (!books.length && kind !== 'backup') return toast('No book to export')
     if (kind === 'csv') download(`${base}.csv`, toCsv(booksToRows(books)), 'text/csv;charset=utf-8')
     if (kind === 'xlsx') download(`${base}.xlsx`, await toSheet(booksToRows(books), 'xlsx'))
     if (kind === 'ods') download(`${base}.ods`, await toSheet(booksToRows(books), 'ods'))
@@ -152,15 +152,15 @@ export default function ImportExport() {
     }
     if (kind === 'ebooks') {
       const withFiles = books.filter((b) => b.hasEbook)
-      if (!withFiles.length) return toast('Aucun ebook joint dans cette bibliothèque')
-      setProgress({ done: 0, total: 1, label: 'Préparation de l’archive' })
+      if (!withFiles.length) return toast('No ebook attached in this library')
+      setProgress({ done: 0, total: 1, label: 'Preparing the archive' })
       download(`${base}_ebooks.zip`, await ebooksZip(withFiles, (id) => db.files.get(id)))
       setProgress(null)
     }
   }
 
   return (
-    <Page title="Import / Export" sub={`Bibliothèque : ${lib.name}`}>
+    <Page title="Import / Export" sub={`Library: ${lib.name}`}>
       {progress && (
         <Card pad>
           <div style={{ marginBottom: 10 }}>{progress.label} · {progress.done}/{progress.total}</div>
@@ -168,13 +168,13 @@ export default function ImportExport() {
         </Card>
       )}
 
-      <Label>Importer</Label>
+      <Label>Import</Label>
       <Card>
         <label className={`row with-icon${ro ? ' disabled' : ''}`} style={{ cursor: 'pointer' }}>
           <div className="squircle" style={{ background: '#24a148' }}><Icon name="upload" /></div>
           <div className="row-body">
-            <div className="row-title">Importer des fichiers</div>
-            <div className="row-sub">CSV, Excel (xlsx, xls, ods), Book Catalogue, Goodreads, Calibre (CSV ou metadata.db), base SQLite, sauvegarde JSON</div>
+            <div className="row-title">Import files</div>
+            <div className="row-sub">CSV, Excel (xlsx, xls, ods), Book Catalogue, Goodreads, Calibre (CSV or metadata.db), SQLite database, JSON backup</div>
           </div>
           <HelpCsv />
           <input type="file" hidden multiple accept=".csv,.tsv,.xlsx,.xls,.ods,.numbers,.json,.db,.sqlite,.sqlite3,.txt" onChange={(e) => { readFiles(e.target.files); e.target.value = '' }} />
@@ -182,49 +182,49 @@ export default function ImportExport() {
         <label className={`row with-icon${ro ? ' disabled' : ''}`} style={{ cursor: 'pointer' }}>
           <div className="squircle" style={{ background: '#2d9cdb' }}><Icon name="book" /></div>
           <div className="row-body">
-            <div className="row-title">Importer des ebooks en masse</div>
-            <div className="row-sub">EPUB (titre, auteur, ISBN et couverture lus automatiquement), PDF, MOBI, AZW3, CBZ…</div>
+            <div className="row-title">Bulk import ebooks</div>
+            <div className="row-sub">EPUB (title, author, ISBN and cover read automatically), PDF, MOBI, AZW3, CBZ…</div>
           </div>
           <HelpEbooks />
           <input type="file" hidden multiple accept=".epub,.pdf,.mobi,.azw,.azw3,.fb2,.cbz,.cbr" onChange={(e) => { readFiles(e.target.files); e.target.value = '' }} />
         </label>
-        <Row icon="scan" color="#f2994a" title="Liste d’ISBN" sub="Collez des ISBN-10 ou ISBN-13 (un par ligne, ou un fichier .txt) : les fiches et couvertures sont récupérées" end={<HelpIsbn />} onClick={() => setIsbnOpen(true)} disabled={ro} />
+        <Row icon="scan" color="#f2994a" title="ISBN list" sub="Paste ISBN-10 or ISBN-13 (one per line, or a .txt file): records and covers are fetched" end={<HelpIsbn />} onClick={() => setIsbnOpen(true)} disabled={ro} />
       </Card>
       <Card>
-        <Row icon="book" color="#c0841a" title="Depuis Calibre" sub="Comment exporter sa bibliothèque Calibre" end={<HelpCalibre />} />
-        <Row icon="key" color="#4f4f4f" title="Base SQLite" sub="Format de base attendu" end={<HelpSqlite />} />
-        <Row icon="library" color="#9b51e0" title="Depuis Book Catalogue" sub="Exporter depuis l’application d’origine" end={<HelpBookCatalogue />} />
+        <Row icon="book" color="#c0841a" title="From Calibre" sub="How to export your Calibre library" end={<HelpCalibre />} />
+        <Row icon="key" color="#4f4f4f" title="SQLite database" sub="Expected database format" end={<HelpSqlite />} />
+        <Row icon="library" color="#9b51e0" title="From Book Catalogue" sub="Export from the original app" end={<HelpBookCatalogue />} />
       </Card>
       <Card>
-        <Row title="Ignorer les doublons" sub="Même ISBN déjà présent" end={<Switch checked={skipDup} onChange={setSkipDup} label="Ignorer les doublons" />} />
-        <Row title="Compléter les fiches en ligne" sub="Titre, auteurs et couverture via Google Books / Open Library" end={<Switch checked={complete} onChange={setComplete} label="Compléter" />} />
+        <Row title="Skip duplicates" sub="Same ISBN already present" end={<Switch checked={skipDup} onChange={setSkipDup} label="Skip duplicates" />} />
+        <Row title="Complete records online" sub="Title, authors and cover via Google Books / Open Library" end={<Switch checked={complete} onChange={setComplete} label="Complete" />} />
       </Card>
 
-      <Label>Exporter</Label>
+      <Label>Export</Label>
       <Card>
-        <Row title="Toutes les bibliothèques" sub={allLibs ? `${libs.length} bibliothèques` : `Seulement « ${lib.name} »`} end={<Switch checked={allLibs} onChange={setAllLibs} label="Toutes les bibliothèques" />} />
+        <Row title="All libraries" sub={allLibs ? `${libs.length} libraries` : `Only “${lib.name}”`} end={<Switch checked={allLibs} onChange={setAllLibs} label="All libraries" />} />
       </Card>
       <Card>
-        <Row icon="file" color="#24a148" title="CSV" sub="Tableur universel" onClick={() => exp('csv')} />
+        <Row icon="file" color="#24a148" title="CSV" sub="Universal spreadsheet format" onClick={() => exp('csv')} />
         <Row icon="grid" color="#1d6f42" title="Excel (.xlsx)" onClick={() => exp('xlsx')} />
         <Row icon="grid" color="#2d9cdb" title="OpenDocument (.ods)" sub="LibreOffice" onClick={() => exp('ods')} />
-        <Row icon="library" color="#9b51e0" title="Format Book Catalogue (CSV)" sub="Pour revenir à l’application d’origine" onClick={() => exp('bc')} />
-        <Row icon="book" color="#c0841a" title="Calibre (CSV)" sub="Colonnes au format Calibre" onClick={() => exp('calibre')} />
-        <Row icon="scan" color="#f2994a" title="Liste d’ISBN (.txt)" sub="Dans Calibre : Ajouter des livres › Ajouter à partir des ISBN" onClick={() => exp('isbn')} />
-        <Row icon="key" color="#4f4f4f" title="Base de données SQLite (.db)" onClick={() => exp('sqlite')} />
+        <Row icon="library" color="#9b51e0" title="Format Book Catalogue (CSV)" sub="To go back to the original app" onClick={() => exp('bc')} />
+        <Row icon="book" color="#c0841a" title="Calibre (CSV)" sub="Columns in Calibre format" onClick={() => exp('calibre')} />
+        <Row icon="scan" color="#f2994a" title="ISBN list (.txt)" sub="In Calibre: Add books › Add from ISBN" onClick={() => exp('isbn')} />
+        <Row icon="key" color="#4f4f4f" title="SQLite database (.db)" onClick={() => exp('sqlite')} />
         <Row icon="file" color="#8e8e93" title="JSON" onClick={() => exp('json')} />
-        <Row icon="download" color="#2d9cdb" title="Ebooks joints (.zip)" onClick={() => exp('ebooks')} />
+        <Row icon="download" color="#2d9cdb" title="Attached ebooks (.zip)" onClick={() => exp('ebooks')} />
       </Card>
-      <Label>Sauvegarde</Label>
+      <Label>Backup</Label>
       <Card>
-        <Row icon="cloud" color="#3e7bfa" title="Sauvegarde complète" sub="Toutes les bibliothèques dans un fichier JSON, à restaurer via « Importer des fichiers »" end={<HelpBackup />} onClick={() => exp('backup')} />
+        <Row icon="cloud" color="#3e7bfa" title="Full backup" sub="All libraries in one JSON file, to restore via “Import files”" end={<HelpBackup />} onClick={() => exp('backup')} />
       </Card>
 
-      <Sheet open={!!pending} onClose={() => setPending(null)} title="Importer"
-        actions={<><button className="btn text" onClick={() => setPending(null)}>Annuler</button><button className="btn text" onClick={runImport}>Importer</button></>}>
+      <Sheet open={!!pending} onClose={() => setPending(null)} title="Import"
+        actions={<><button className="btn text" onClick={() => setPending(null)}>Cancel</button><button className="btn text" onClick={runImport}>Import</button></>}>
         {pending && (
           <>
-            <div className="hint">{pending.books.length} livre(s) trouvé(s) dans {pending.label}, à ajouter dans « {lib.name} ».</div>
+            <div className="hint">{pending.books.length} book(s) found in {pending.label}, to add to “{lib.name}”.</div>
             <div className="carousel" style={{ padding: '0 24px 12px' }}>
               {pending.books.slice(0, 12).map((b, i) => (
                 <div key={i} className="book"><div className="book-title" style={{ marginTop: 0 }}>{b.title || b.isbn}</div><div className="book-author">{(b.authors || []).join(', ')}</div></div>
@@ -234,11 +234,11 @@ export default function ImportExport() {
         )}
       </Sheet>
 
-      <Sheet open={isbnOpen} onClose={() => setIsbnOpen(false)} title="Liste d’ISBN"
-        actions={<><button className="btn text" onClick={() => setIsbnOpen(false)}>Fermer</button><button className="btn text" onClick={runIsbnList}>Rechercher et ajouter</button></>}>
+      <Sheet open={isbnOpen} onClose={() => setIsbnOpen(false)} title="ISBN list"
+        actions={<><button className="btn text" onClick={() => setIsbnOpen(false)}>Close</button><button className="btn text" onClick={runIsbnList}>Look up and add</button></>}>
         <div style={{ padding: '0 20px' }}>
           <textarea className="input" style={{ minHeight: 180, borderRadius: 16, background: 'var(--bg)' }} placeholder={'9782070612758\n2-07-061275-1\n…'} value={isbnText} onChange={(e) => setIsbnText(e.target.value)} />
-          <div className="hint" style={{ padding: '8px 4px 0' }}>{extractIsbns(isbnText).length} ISBN valide(s) détecté(s)</div>
+          <div className="hint" style={{ padding: '8px 4px 0' }}>{extractIsbns(isbnText).length} valid ISBN(s) detected</div>
         </div>
       </Sheet>
     </Page>

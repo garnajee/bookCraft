@@ -19,7 +19,7 @@ export default function Notifications() {
   const list = useNotifications()
   useEffect(() => {
     checkFeed()
-    // Marquées comme lues en quittant l'écran.
+    // Marked as read when leaving the screen.
     return () => { markAllRead() }
   }, [])
   const open = (n) => {
@@ -29,10 +29,10 @@ export default function Notifications() {
     else window.open(n.link, '_blank', 'noopener')
   }
   return (
-    <Page title="Notifications" back="/reglages"
-      actions={list.length > 0 && <button className="icon-btn" aria-label="Tout effacer" onClick={() => clearNotifications()}><Icon name="trash" /></button>}>
+    <Page title="Notifications" back="/settings"
+      actions={list.length > 0 && <button className="icon-btn" aria-label="Clear all" onClick={() => clearNotifications()}><Icon name="trash" /></button>}>
       {list.length === 0 ? (
-        <Empty icon="bell" title="Aucune notification" text="Les annonces, mises à jour et évènements de synchronisation apparaîtront ici." />
+        <Empty icon="bell" title="No notifications" text="Announcements, updates and sync events will appear here." />
       ) : (
         <Card>
           {list.map((n) => {

@@ -1,12 +1,12 @@
-// Métadonnées des livres : Google Books en priorité (réglable), Open Library en complément.
-// Chaque fiche est nettoyée (aucun champ vide ou fantaisiste) et la couverture est vérifiée.
+// Book metadata: Google Books first (configurable), Open Library as a complement.
+// Every record is cleaned (no empty or bogus field) and the cover is verified.
 import { cfg, getSettings } from '../config'
 import { cleanIsbn, to13, isValidIsbn } from '../isbn'
 import { verifyCover } from '../covers'
 
 const GB = 'https://www.googleapis.com/books/v1/volumes'
 const GB_FIELDS = 'totalItems,items(id,volumeInfo(title,subtitle,authors,publisher,publishedDate,description,industryIdentifiers,pageCount,categories,language,imageLinks))'
-// Google Books avec la clé API (les essais sans clé sont systématiquement refusés par Google : erreur 429).
+// Google Books with the API key (keyless requests are always refused by Google: error 429).
 const keyParam = () => (cfg('googleBooksKey') ? `&key=${encodeURIComponent(cfg('googleBooksKey'))}` : '')
 async function gbJson(url) {
   const r = await fetch(url + keyParam())
@@ -28,7 +28,7 @@ function gbCover(info) {
 
 const stripHtml = (s) => String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#39;/g, "'")
 
-// Nettoyage : on retire tout champ vide, « undefined », nombre absurde ou date invalide.
+// Cleaning: drop any empty field, “undefined”, absurd number or invalid date.
 export function clean(rec) {
   if (!rec) return null
   const out = {}
@@ -90,10 +90,10 @@ async function openLibraryByIsbn(isbn) {
 
 const BY_ISBN = { google: googleByIsbn, openlibrary: openLibraryByIsbn }
 
-// Fiche brute de chaque source, pour laisser la personne choisir.
+// Raw record from each source, so the person can choose.
 export async function candidatesByIsbn(raw) {
   const isbn = to13(cleanIsbn(raw))
-  if (!isValidIsbn(isbn)) throw new Error('ISBN invalide')
+  if (!isValidIsbn(isbn)) throw new Error('Invalid ISBN')
   const out = {}
   await Promise.all(Object.keys(BY_ISBN).map(async (s) => {
     try { out[s] = await BY_ISBN[s](isbn) } catch { out[s] = null }
@@ -101,13 +101,13 @@ export async function candidatesByIsbn(raw) {
   return out
 }
 
-// Première couverture qui s'affiche vraiment, dans l'ordre des sources.
+// First cover that really displays, in source order.
 export async function firstValidCover(urls) {
   for (const u of [...new Set(urls.filter(Boolean))]) if (await verifyCover(u)) return u
   return ''
 }
 
-// Fusion : chaque champ vient de la première source (dans l'ordre choisi) qui le fournit.
+// Merge: each field comes from the first source (in the chosen order) that provides it.
 export async function mergeCandidates(cands, order = sourceOrder(), isbn = '') {
   const recs = order.map((s) => cands[s]).filter(Boolean)
   if (!recs.length) return null
@@ -122,11 +122,11 @@ export async function mergeCandidates(cands, order = sourceOrder(), isbn = '') {
   return out
 }
 
-// Version rapide pour le scan : la fiche s'affiche dès que la source prioritaire répond
-// (l'autre a 400 ms pour compléter) ; la couverture est vérifiée ensuite par l'affichage et par refineBook().
+// Fast version for scanning: the record shows as soon as the preferred source answers
+// (the other one has 400 ms to complete it); the cover is verified afterwards by the display and by refineBook().
 export async function lookupIsbnFast(raw) {
   const isbn = to13(cleanIsbn(raw))
-  if (!isValidIsbn(isbn)) throw new Error('ISBN invalide')
+  if (!isValidIsbn(isbn)) throw new Error('Invalid ISBN')
   const order = sourceOrder()
   const cands = {}
   const jobs = Object.fromEntries(Object.keys(BY_ISBN).map((s) => [s, BY_ISBN[s](isbn).then((r) => { cands[s] = r }).catch(() => { cands[s] = null })]))
@@ -185,7 +185,7 @@ export function fromOpenLibraryDoc(d) {
   })
 }
 
-// --- Tendances (paginées pour charger au fil du défilement) ---
+// --- Trending (paginated to load while scrolling) ---
 export async function openLibraryTrending(period = 'daily', page = 1) {
   const j = await getJson(`https://openlibrary.org/trending/${period}.json?limit=24&page=${page}`)
   return (j.works || []).map(fromOpenLibraryDoc).filter(Boolean)
@@ -196,7 +196,7 @@ export async function googleBooksList(subject, order = 'newest', lang = '', page
   return (j.items || []).map(fromGoogle).filter((b) => b?.cover)
 }
 
-// Après un ajout rapide : vérification complète en arrière-plan (champs manquants, couverture qui s'affiche vraiment).
+// After a fast add: full background check (missing fields, cover that really displays).
 export async function refineBook(id) {
   const { db } = await import('../db')
   const b = await db.books.get(id)
@@ -212,5 +212,5 @@ export async function refineBook(id) {
     if (!b.cover?.startsWith('data:') && (await firstValidCover([b.cover])) !== b.cover) patch.cover = full.cover || ''
     if (b.covers) patch.covers = undefined
     if (Object.keys(patch).length) await db.books.update(id, patch)
-  } catch { /* hors ligne : on garde la fiche rapide */ }
+  } catch { /* offline: keep the fast record */ }
 }

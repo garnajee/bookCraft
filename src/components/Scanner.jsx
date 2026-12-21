@@ -4,12 +4,12 @@ import { cleanIsbn, isValidIsbn, to13 } from '../isbn'
 import { isNative } from '../platform'
 import Icon from './Icon'
 
-// Lecture des codes-barres, la plus rapide possible :
-//  - app Android : lecteur natif Google ML Kit (caméra native, ~30 analyses par seconde) ;
-//  - navigateur : détecteur intégré (Chrome) sinon ZXing-C++ compilé en WebAssembly ;
-//    seule la bande centrale de l'image est analysée, à chaque nouvelle image de la caméra.
-// Un code est confirmé après 2 lectures identiques consécutives (quelques dizaines de millisecondes),
-// en plus de la clé de contrôle de l'ISBN : rapide, sans fausse lecture.
+// Barcode reading, as fast as possible:
+//  - Android app: native Google ML Kit reader (native camera, ~30 analyses per second);
+//  - browser: built-in detector (Chrome), otherwise ZXing-C++ compiled to WebAssembly;
+//    only the central band of the image is analysed, on every new camera frame.
+// A code is confirmed after 2 identical consecutive reads (a few tens of milliseconds),
+// on top of the ISBN check digit: fast, with no false reads.
 
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e']
 const CONFIRM_READS = 2
@@ -26,7 +26,7 @@ async function zxingWasm() {
   return wasmReady
 }
 
-// Décodeur pour une image (ImageData ou canvas).
+// Decoder for an image (ImageData or canvas).
 async function makeDecoder() {
   if ('BarcodeDetector' in window) {
     try {
@@ -45,10 +45,10 @@ async function makeDecoder() {
     return (await z.readBarcodes(img, opts)).filter((r) => r.isValid).map((r) => r.text)
   }
 }
-// Préchargement : le lecteur est prêt avant même l'ouverture de la caméra.
+// Preload: the reader is ready even before the camera opens.
 export const preloadScanner = () => { if (!('BarcodeDetector' in window) && !isNative()) zxingWasm().catch(() => {}) }
 
-// Décode un code-barres sur une photo (essais approfondis : rotation, inversion, réduction).
+// Decodes a barcode from a photo (thorough attempts: rotation, inversion, downscaling).
 export async function decodePhoto(file) {
   const z = await zxingWasm()
   const res = await z.readBarcodes(file, { formats: ['EAN13', 'EAN8', 'UPCA', 'UPCE'], tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true, maxNumberOfSymbols: 4 })
@@ -84,12 +84,12 @@ export default function Scanner(props) {
   return isNative() ? <NativeScanner {...props} /> : <WebScanner {...props} />
 }
 
-// ---------- Android : ML Kit natif, caméra derrière la page ----------
+// ---------- Android: native ML Kit, camera behind the page ----------
 function NativeScanner({ onIsbn, paused, onClose, footer }) {
   const pausedRef = useRef(paused)
   pausedRef.current = paused
   const found = useConfirm(onIsbn, pausedRef)
-  const [msg, setMsg] = useState('Placez le code-barres dans le cadre')
+  const [msg, setMsg] = useState('Place the barcode inside the frame')
 
   useEffect(() => {
     if (paused) return
@@ -99,13 +99,13 @@ function NativeScanner({ onIsbn, paused, onClose, footer }) {
       const { BarcodeScanner, BarcodeFormat } = await import('@capacitor-mlkit/barcode-scanning')
       api = BarcodeScanner
       const perm = await BarcodeScanner.requestPermissions()
-      if (perm.camera !== 'granted' && perm.camera !== 'limited') { setMsg('Accès à la caméra refusé'); return }
+      if (perm.camera !== 'granted' && perm.camera !== 'limited') { setMsg('Camera access denied'); return }
       if (cancelled) return
       document.documentElement.classList.add('native-scan')
       await BarcodeScanner.addListener('barcodesScanned', (e) => { for (const b of e.barcodes) found(b.rawValue || b.displayValue) })
       await BarcodeScanner.startScan({ formats: [BarcodeFormat.Ean13, BarcodeFormat.Ean8, BarcodeFormat.UpcA, BarcodeFormat.UpcE] })
       if (cancelled) { BarcodeScanner.stopScan(); BarcodeScanner.removeAllListeners() }
-    })().catch((e) => setMsg(`Caméra indisponible : ${e.message}`))
+    })().catch((e) => setMsg(`Camera unavailable: ${e.message}`))
     return () => {
       cancelled = true
       document.documentElement.classList.remove('native-scan')
@@ -119,7 +119,7 @@ function NativeScanner({ onIsbn, paused, onClose, footer }) {
   return createPortal(
     <div className="native-scan-overlay">
       <div className="ns-top">
-        <button className="icon-btn" aria-label="Fermer le scanner" onClick={onClose}><Icon name="close" /></button>
+        <button className="icon-btn" aria-label="Close the scanner" onClick={onClose}><Icon name="close" /></button>
       </div>
       <div className="ns-frame"><div className="laser" /></div>
       <div className="ns-msg">{msg}</div>
@@ -132,7 +132,7 @@ function NativeScanner({ onIsbn, paused, onClose, footer }) {
 // ---------- Navigateur ----------
 function WebScanner({ onIsbn, paused }) {
   const video = useRef(null)
-  const [msg, setMsg] = useState('Ouverture de la caméra…')
+  const [msg, setMsg] = useState('Opening the camera…')
   const pausedRef = useRef(paused)
   pausedRef.current = paused
   const found = useConfirm(onIsbn, pausedRef)
@@ -143,25 +143,25 @@ function WebScanner({ onIsbn, paused }) {
     let handle
     ;(async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setMsg(window.isSecureContext ? 'Caméra non prise en charge : utilisez « Photo »' : 'La caméra exige une adresse https:// : utilisez « Photo »')
+        setMsg(window.isSecureContext ? 'Camera not supported: use “Photo”' : 'The camera requires an https:// address: use “Photo”')
         return
       }
-      const decoderP = makeDecoder() // préparé en parallèle de l'ouverture de la caméra
+      const decoderP = makeDecoder() // prepared while the camera opens
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, focusMode: { ideal: 'continuous' } }, audio: false,
         })
       } catch (e) {
-        if (!cancelled) setMsg(e.name === 'NotAllowedError' ? 'Accès à la caméra refusé' : 'Caméra indisponible : utilisez « Photo » ou l’ISBN')
+        if (!cancelled) setMsg(e.name === 'NotAllowedError' ? 'Camera access denied' : 'Camera unavailable: use “Photo” or the ISBN')
         return
       }
       if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return }
       const v = video.current
       v.srcObject = stream
-      try { await v.play() } catch { /* autoplay prend le relais */ }
+      try { await v.play() } catch { /* autoplay takes over */ }
       const decode = await decoderP
-      setMsg('Placez le code-barres dans le cadre')
-      // Bande centrale (là où est le cadre), réduite à 960 px de large au plus.
+      setMsg('Place the barcode inside the frame')
+      // Central band (where the frame is), reduced to 960 px wide at most.
       const canvas = document.createElement('canvas')
       const ctx = canvas.getContext('2d', { willReadFrequently: true })
       let busy = false

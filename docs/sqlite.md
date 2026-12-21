@@ -1,53 +1,53 @@
-# Format de base SQLite
+# SQLite database format
 
-L'import accepte un fichier `.db`, `.sqlite` ou `.sqlite3` de deux types.
+Import accepts a `.db`, `.sqlite` or `.sqlite3` file of two kinds.
 
-## 1. Base Calibre
+## 1. Calibre database
 
-Reconnue par la présence des tables `books_authors_link` et `identifiers`. Voir [calibre.md](calibre.md).
+Recognised by the `books_authors_link` and `identifiers` tables. See [calibre.md](calibre.md).
 
-## 2. Base au format Bibliothèque
+## 2. BookCraft format database
 
-Une table **`books`**, une ligne par livre. Toutes les colonnes peuvent être de type `TEXT` ; les colonnes inconnues sont ignorées,
-les colonnes absentes restent vides. Les noms de colonnes sont ceux de l'import CSV (voir [import-export.md](import-export.md)) ;
-l'export SQLite de l'app produit exactement ce schéma :
+A **`books`** table, one row per book. Every column can be `TEXT`; unknown columns are ignored, missing ones stay empty.
+Column names are those of the CSV import (see [import-export.md](import-export.md)); the app’s SQLite export produces
+exactly this schema:
 
 ```sql
 CREATE TABLE books (
-  "id" TEXT,            -- identifiant (facultatif, évite les doublons à la réimportation)
-  "title" TEXT,         -- titre (titre ou isbn obligatoire)
+  "id" TEXT,            -- id (optional, avoids duplicates when re-importing)
+  "title" TEXT,         -- title (title or isbn required)
   "subtitle" TEXT,
-  "authors" TEXT,       -- "Auteur 1; Auteur 2"
+  "authors" TEXT,       -- "Author 1; Author 2"
   "series" TEXT,
   "series_number" TEXT,
-  "isbn" TEXT,          -- ISBN-10 ou ISBN-13
+  "isbn" TEXT,          -- ISBN-10 or ISBN-13
   "publisher" TEXT,
-  "published_date" TEXT,-- AAAA ou AAAA-MM-JJ
+  "published_date" TEXT,-- YYYY or YYYY-MM-DD
   "pages" TEXT,
   "format" TEXT,
   "genre" TEXT,
   "language" TEXT,
   "location" TEXT,
   "price" TEXT,
-  "rating" TEXT,        -- 0 à 5
-  "read" TEXT,          -- 1 ou 0
+  "rating" TEXT,        -- 0 to 5
+  "read" TEXT,          -- 1 or 0
   "read_start" TEXT,
   "read_end" TEXT,
-  "signed" TEXT,        -- 1 ou 0
+  "signed" TEXT,        -- 1 or 0
   "loaned_to" TEXT,
-  "shelves" TEXT,       -- "Étagère 1; Étagère 2"
+  "shelves" TEXT,       -- "Shelf 1; Shelf 2"
   "description" TEXT,
   "notes" TEXT,
-  "cover" TEXT,         -- adresse http(s) de l'image
-  "date_added" TEXT     -- AAAA-MM-JJ
+  "cover" TEXT,         -- http(s) address of the image
+  "date_added" TEXT     -- YYYY-MM-DD
 );
 ```
 
-Exemple pour créer une base à la main :
+Creating a database by hand:
 
 ```sh
-sqlite3 mes-livres.db "CREATE TABLE books (title TEXT, authors TEXT, isbn TEXT, read TEXT);
-INSERT INTO books VALUES ('Le Petit Prince', 'Antoine de Saint-Exupéry', '9782070612758', '1');"
+sqlite3 my-books.db "CREATE TABLE books (title TEXT, authors TEXT, isbn TEXT, read TEXT);
+INSERT INTO books VALUES ('The Little Prince', 'Antoine de Saint-Exupéry', '9782070612758', '1');"
 ```
 
-La lecture se fait dans le navigateur (sql.js, WebAssembly) : le fichier n'est envoyé nulle part.
+The file is read in the browser (sql.js, WebAssembly): it is never sent anywhere.

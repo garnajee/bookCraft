@@ -36,7 +36,7 @@ export function to10(s) {
   const c = (11 - (sum % 11)) % 11
   return base + (c === 10 ? 'X' : c)
 }
-// Extrait tous les ISBN d'un texte libre (liste, fichier...).
+// Extracts every ISBN from free text (list, file...).
 export function extractIsbns(text) {
   const found = []
   const re = /(97[89][\d\- ]{10,16}|[\d][\d\- ]{8,12}[\dXx])/g

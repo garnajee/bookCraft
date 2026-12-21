@@ -13,7 +13,7 @@ export function useOnline() {
   return on
 }
 
-// Prévient une seule fois par coupure ; disparaît au retour de la connexion.
+// Warns only once per outage; disappears when the connection is back.
 export default function OfflineBanner() {
   const online = useOnline()
   const toast = useToast()
@@ -22,7 +22,7 @@ export default function OfflineBanner() {
   useEffect(() => {
     if (!online) { setWasOffline(true); return }
     setDismissed(false)
-    if (wasOffline) { toast('Connexion rétablie'); setWasOffline(false) }
+    if (wasOffline) { toast('Connection restored'); setWasOffline(false) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online])
   useEffect(() => {
@@ -33,7 +33,7 @@ export default function OfflineBanner() {
   if (online || dismissed) return null
   return (
     <div className="offline-bar" role="status">
-      Pas de connexion internet : vos livres restent disponibles, la synchro reprendra toute seule.
+      No internet connection: your books are still available, sync will resume on its own.
       <button onClick={() => setDismissed(true)}>OK</button>
     </div>
   )

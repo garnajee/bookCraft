@@ -23,7 +23,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Retour de connexion OneDrive / Dropbox (navigateur intégré) -->
+            <!-- OneDrive / Dropbox sign-in return (built-in browser) -->
             <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -31,7 +31,7 @@
                 <data android:scheme="fr.garnajee.bibliotheque" android:host="oauth" />
             </intent-filter>
 
-            <!-- Retour de connexion Google (schéma inversé de l'ID client natif) -->
+            <!-- Google sign-in return (reversed native client ID scheme) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

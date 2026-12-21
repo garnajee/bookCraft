@@ -1,66 +1,65 @@
-# Notifications internes
+# In-app notifications
 
-Centre de notifications : icône cloche (Bibliothèque, Tendances, Réglages). Un bandeau bref s'affiche à l'arrivée d'une
-notification ; elles restent sur l'appareil. L'app vérifie à l'ouverture puis toutes les 3 heures.
+Notification centre: bell icon (Library, Trending, Settings). A short banner shows when a notification arrives;
+they stay on the device. The app checks when it opens and then every 3 hours.
 
-Trois sources :
+Three sources:
 
-1. **Évènements locaux** : nouveaux livres reçus par synchronisation, reconnexion cloud nécessaire, import terminé.
-2. **Messages de l'auteur**, envoyés avec le script `scripts/notify.mjs` (ci-dessous).
-3. **Nouvelle version** : l'app interroge GitHub (dernière *release*, sinon dernier *tag* `vX.Y.Z`) et affiche
-   « Nouvelle version X disponible » avec le lien de la release si elle est plus récente que la version installée.
+1. **Local events**: new books received through sync, cloud sign-in needed again, import finished.
+2. **Messages from the author**, sent with the `scripts/notify.mjs` script (below).
+3. **New version**: the app asks GitHub (latest *release*, otherwise latest `vX.Y.Z` *tag*) and shows
+   “New version X available” with the release link when it is newer than the installed version.
 
-## Configurer une fois
+## One-time setup
 
-1. Créez la paire de clés :
+1. Create the key pair:
    ```sh
    node scripts/notify.mjs init
    ```
-   - la **clé privée** est écrite dans `scripts/notify-private.pem` (secrète, ignorée par git : sauvegardez-la) ;
-   - la **clé publique** est affichée : mettez `VITE_NOTIFY_PUBLIC_KEY=…` dans `app/.env` (construction de l'app/APK)
-     et `NOTIFY_PUBLIC_KEY=…` dans le `.env` Docker.
-2. Dans `scripts/notify.env` (créé par `init`, ignoré par git) :
-   - `GITHUB_REPO=compte/depot`
-   - `GITHUB_TOKEN=` : jeton GitHub *fine-grained* (github.com › Settings › Developer settings › Personal access tokens ›
-     Fine-grained), limité à ce dépôt, droit **Contents : Read and write**.
-3. Dans l'app : `VITE_GITHUB_REPO=compte/depot` dans `app/.env` (ou `GITHUB_REPO` pour Docker).
+   - the **private key** is written to `scripts/notify-private.pem` (secret, ignored by git: back it up);
+   - the **public key** is printed: put `VITE_NOTIFY_PUBLIC_KEY=…` in `app/.env` (app/APK build)
+     and `NOTIFY_PUBLIC_KEY=…` in the Docker `.env`.
+2. In `scripts/notify.env` (created by `init`, ignored by git):
+   - `GITHUB_REPO=garnajee/bookCraft`
+   - `GITHUB_TOKEN=`: a *fine-grained* GitHub token (github.com › Settings › Developer settings › Personal access tokens ›
+     Fine-grained), limited to this repository, with **Contents: Read and write**.
 
-Avec une clé publique configurée, l'app **n'affiche que les messages signés** par votre clé privée : personne d'autre ne
-peut envoyer de notification, même en modifiant le fichier.
+With a public key configured, the app **only shows messages signed** with your private key: nobody else can send a
+notification, even by editing the file.
 
-## Envoyer un message
+## Sending a message
 
 ```sh
-node scripts/notify.mjs send "Titre" "Texte du message"
-node scripts/notify.mjs send "Maintenance" "La synchro Google sera coupée dimanche" --link https://exemple.fr
-node scripts/notify.mjs send "Nouvelle fonction" "Essayez les tendances" --link /tendances --min 1.1.0
+node scripts/notify.mjs send "Title" "Message text"
+node scripts/notify.mjs send "Maintenance" "Google sync will be down on Sunday" --link https://example.com
+node scripts/notify.mjs send "New feature" "Try the trending page" --link /trending --min 1.1.0
 node scripts/notify.mjs list
 node scripts/notify.mjs remove <id>
 ```
 
-Le script ajoute le message signé dans `public/notifications.json` du dépôt GitHub (un commit via l'API). L'app lit ce
-fichier sur `raw.githubusercontent.com` (quelques minutes de cache GitHub). Sans `GITHUB_TOKEN`, c'est le fichier local
-qui est modifié (à redéployer, par exemple dans l'image Docker).
+The script adds the signed message to `public/notifications.json` in the GitHub repository (one commit through the API).
+The app reads that file from `raw.githubusercontent.com` (a few minutes of GitHub cache) and from the website’s own
+`/notifications.json`. Without `GITHUB_TOKEN`, the local file is modified (redeploy it, for example in the Docker image).
 
-Options : `--link` (adresse externe ou écran de l'app : `/`, `/tendances`, `/reglages`…), `--id` (identifiant stable),
-`--min` / `--max` (ne cibler que certaines versions de l'app). Un message déjà reçu n'est jamais réaffiché.
+Options: `--link` (external address or app screen: `/`, `/trending`, `/settings`…), `--id` (stable id),
+`--min` / `--max` (target only some app versions). A message already received is never shown again.
 
-## Annoncer une nouvelle version
+## Announcing a new version
 
-Rien à envoyer : publiez une *release* GitHub (ou poussez un tag `v1.2.0`). Les apps comparent avec leur version
-(`version` de `package.json`) et notifient. Si un fichier `.apk` est joint à la release, la notification le signale.
-L'API GitHub sans compte est limitée à 60 requêtes par heure et par adresse IP ; l'app ne vérifie qu'une fois toutes les 3 heures.
+Nothing to send: publish a GitHub *release* (or push a `v1.2.0` tag). Apps compare it with their own version
+(`version` in `package.json`) and notify. If an `.apk` file is attached to the release, the notification says so.
+The GitHub API without an account is limited to 60 requests per hour per IP address; the app checks only every 3 hours.
 
-## Format du fichier
+## File format
 
 ```json
 {
   "items": [
-    { "id": "2027-01-05-ab12cd", "date": "2027-01-05", "title": "Titre", "body": "Texte",
-      "link": "/tendances", "minVersion": "1.1.0", "sig": "<signature base64>" }
+    { "id": "2027-01-05-ab12cd", "date": "2027-01-05", "title": "Title", "body": "Text",
+      "link": "/trending", "minVersion": "1.1.0", "sig": "<base64 signature>" }
   ]
 }
 ```
 
-Signature : ECDSA P-256 / SHA-256 (format brut r‖s, base64) du texte
-`id⏎date⏎title⏎body⏎link⏎minVersion⏎maxVersion` (champs absents = vide).
+Signature: ECDSA P-256 / SHA-256 (raw r‖s format, base64) of the text
+`id⏎date⏎title⏎body⏎link⏎minVersion⏎maxVersion` (missing fields = empty).

@@ -4,7 +4,7 @@ import Icon from './Icon'
 import { db } from '../db'
 import { displayName, me } from '../profile'
 
-// Personnes à qui l'on prête : une liste enregistrée + les noms récemment utilisés.
+// People you lend to: a saved list + recently used names.
 const KEY = 'biblio.borrowers'
 export function getBorrowers() {
   try { return { list: [], recent: [], ...JSON.parse(localStorage.getItem(KEY)) } } catch { return { list: [], recent: [] } }
@@ -26,7 +26,7 @@ export default function LoanSheet({ open, onClose, onPick, lib }) {
     if (!open) return
     setB(getBorrowers())
     setName('')
-    // Noms déjà utilisés dans cette bibliothèque (y compris par les autres membres).
+    // Names already used in this library (including by other members).
     db.books.where('libraryId').equals(lib?.id || '').toArray().then((l) => setFromBooks([...new Set(l.map((x) => x.loanedTo).filter(Boolean))]))
   }, [open, lib?.id])
 
@@ -35,21 +35,21 @@ export default function LoanSheet({ open, onClose, onPick, lib }) {
   const pick = (n) => { rememberBorrower(n, keep && n === name.trim()); onPick(n); onClose() }
 
   return (
-    <Sheet open={open} onClose={onClose} title="Prêter à…"
-      actions={<><button className="btn text" onClick={onClose}>Annuler</button><button className="btn text" disabled={!name.trim()} onClick={() => pick(name.trim())}>Prêter</button></>}>
+    <Sheet open={open} onClose={onClose} title="Lend to…"
+      actions={<><button className="btn text" onClick={onClose}>Cancel</button><button className="btn text" disabled={!name.trim()} onClick={() => pick(name.trim())}>Lend</button></>}>
       <div style={{ padding: '0 20px 8px' }}>
         <div className="search" style={{ background: 'var(--bg)', marginBottom: 8 }}>
           <Icon name="user" />
-          <input placeholder="Nom de la personne" value={name} onChange={(e) => setName(e.target.value)} list="borrowers-list" onKeyDown={(e) => e.key === 'Enter' && name.trim() && pick(name.trim())} />
+          <input placeholder="Person’s name" value={name} onChange={(e) => setName(e.target.value)} list="borrowers-list" onKeyDown={(e) => e.key === 'Enter' && name.trim() && pick(name.trim())} />
           <datalist id="borrowers-list">{[...b.list, ...recent].map((n) => <option key={n} value={n} />)}</datalist>
         </div>
       </div>
       {name.trim() && !b.list.includes(name.trim()) && (
-        <Row title="Ajouter à ma liste de personnes" end={<Switch checked={keep} onChange={setKeep} label="Ajouter à ma liste" />} />
+        <Row title="Add to my list of people" end={<Switch checked={keep} onChange={setKeep} label="Add to my list" />} />
       )}
       {recent.length > 0 && (
         <>
-          <Label>Récents</Label>
+          <Label>Recent</Label>
           <div className="chips" style={{ padding: '0 20px 8px', flexWrap: 'wrap' }}>
             {recent.map((n) => <button key={n} className="chip" onClick={() => pick(n)}>{n}</button>)}
           </div>
@@ -57,13 +57,13 @@ export default function LoanSheet({ open, onClose, onPick, lib }) {
       )}
       {b.list.length > 0 && (
         <>
-          <Label>Ma liste</Label>
+          <Label>My list</Label>
           {b.list.map((n) => <Row key={n} icon="user" color="#f2994a" title={n} onClick={() => pick(n)} />)}
         </>
       )}
       {members.length > 0 && (
         <>
-          <Label>Membres de la bibliothèque</Label>
+          <Label>Library members</Label>
           {members.map((n) => <Row key={n} icon="users" color="#24a148" title={n} onClick={() => pick(n)} />)}
         </>
       )}

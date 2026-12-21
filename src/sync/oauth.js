@@ -1,7 +1,7 @@
-// Connexion OAuth (PKCE), comme MSAL : « Se connecter » ouvre la page officielle du service dans
-// un navigateur restreint intégré, puis revient à l'app.
-//  - site web : fenêtre de connexion (pop-up) qui se ferme seule une fois connecté ;
-//  - app Android : onglet de navigateur intégré (Custom Tab) puis retour à l'app par un lien profond.
+// OAuth sign-in (PKCE), like MSAL: “Sign in” opens the service’s official page in
+// a restricted built-in browser, then returns to the app.
+//  - website: a sign-in window (pop-up) that closes itself once signed in;
+//  - Android app: built-in browser tab (Custom Tab), then back to the app through a deep link.
 import { cfg } from '../config'
 import { isNative, postForm } from '../platform'
 
@@ -61,11 +61,11 @@ export function clientIdFor(provider) {
   return cfg(p.clientKey)
 }
 
-// Adresse de retour : la page /oauth/ du site, ou un lien profond vers l'app Android.
+// Return address: the site’s /oauth/ page, or a deep link to the Android app.
 export function redirectUri(provider) {
   if (!isNative()) return `${window.location.origin}/oauth/`
   if (provider === 'gdrive') {
-    // Google (client « iOS »/natif) : schéma inversé de l'ID client.
+    // Google (“iOS”/native client): reversed client ID scheme.
     const id = clientIdFor('gdrive').replace(/\.apps\.googleusercontent\.com$/, '')
     return `com.googleusercontent.apps.${id}:/oauth2redirect`
   }
@@ -77,8 +77,8 @@ let waiting = null // { resolve, reject, popup }
 export async function startOAuth(provider) {
   const p = PROVIDERS_OAUTH[provider]
   const clientId = clientIdFor(provider)
-  if (!clientId) throw new Error("Identifiant d'application manquant : renseignez-le dans Réglages › Identifiants des services.")
-  // La fenêtre est ouverte tout de suite (dans le geste de l'utilisateur) pour ne pas être bloquée.
+  if (!clientId) throw new Error("Missing app ID: it must be built into the app (see docs/publisher.md).")
+  // The window is opened right away (during the user’s gesture) so it is not blocked.
   const popup = !isNative() ? window.open('', 'biblio-oauth', 'width=520,height=680,menubar=no,toolbar=no,location=yes') : null
   const state = randomString(24)
   const verifier = randomString(64)
@@ -87,7 +87,7 @@ export async function startOAuth(provider) {
     code_challenge: await challenge(verifier), code_challenge_method: 'S256', ...(p.extra || {}),
   })
   if (p.scope) params.set('scope', p.scope)
-  // Google, client « Application Web » : pas d'échange de code sans secret, on reçoit le jeton directement.
+  // Google, “Web application” client: no code exchange without a secret, the token is received directly.
   const implicit = provider === 'gdrive' && !isNative()
   if (implicit) {
     for (const k of ['code_challenge', 'code_challenge_method', 'access_type']) params.delete(k)
@@ -108,11 +108,11 @@ export async function startOAuth(provider) {
   popup.location.href = url
   return new Promise((resolve, reject) => {
     waiting = { resolve, reject, popup }
-    // Si le service coupe le lien avec la fenêtre (COOP), la fin de connexion est détectée via le stockage partagé.
+    // If the service cuts the link with the window (COOP), the end of sign-in is detected through shared storage.
     const onStorage = (e) => {
       if (e.key !== PENDING || e.newValue || !getToken(provider) || !waiting) return
       window.removeEventListener('storage', onStorage)
-      try { popup.close() } catch { /* déjà fermée */ }
+      try { popup.close() } catch { /* already closed */ }
       waiting.resolve(provider)
       waiting = null
     }
@@ -120,11 +120,11 @@ export async function startOAuth(provider) {
     const timer = setInterval(() => {
       if (popup.closed) {
         clearInterval(timer)
-        // La fenêtre a pu se fermer après succès : on vérifie le jeton.
+        // The window may have closed after success: check the token.
         setTimeout(() => {
           if (!waiting) return
           if (getToken(provider) && !localStorage.getItem(PENDING)) waiting.resolve(provider)
-          else waiting.reject(new Error('Connexion annulée'))
+          else waiting.reject(new Error('Sign-in cancelled'))
           waiting = null
         }, 400)
       }
@@ -132,14 +132,14 @@ export async function startOAuth(provider) {
   })
 }
 
-// Messages de la fenêtre de connexion (site web).
+// Messages from the sign-in window (website).
 window.addEventListener('message', (e) => {
   if (e.origin !== window.location.origin || e.data?.type !== 'biblio-oauth' || !waiting) return
-  e.data.ok ? waiting.resolve(e.data.provider) : waiting.reject(new Error(e.data.error || 'Connexion refusée'))
+  e.data.ok ? waiting.resolve(e.data.provider) : waiting.reject(new Error(e.data.error || 'Sign-in refused'))
   waiting = null
 })
 
-// Retour dans l'app Android par lien profond.
+// Back into the Android app through a deep link.
 export async function initNativeOAuth() {
   if (!isNative()) return
   const { App } = await import('@capacitor/app')
@@ -155,14 +155,14 @@ export async function initNativeOAuth() {
   })
 }
 
-// Finalise la connexion : échange du code contre un jeton (dans la fenêtre de connexion, ou dans l'app).
+// Finishes sign-in: exchanges the code for a token (in the sign-in window, or in the app).
 export async function finishOAuth(fromUrl = window.location.href) {
   const pending = JSON.parse(localStorage.getItem(PENDING) || 'null')
-  if (!pending) throw new Error('Aucune connexion en cours.')
+  if (!pending) throw new Error('No sign-in in progress.')
   const u = new URL(fromUrl.replace(/^([a-z.]+):\/(?!\/)/, '$1://x/'))
   const q = new URLSearchParams(u.search)
   const h = new URLSearchParams(u.hash.replace(/^#/, ''))
-  if ((q.get('state') || h.get('state')) !== pending.state) throw new Error('Réponse de connexion inattendue.')
+  if ((q.get('state') || h.get('state')) !== pending.state) throw new Error('Unexpected sign-in response.')
   const err = q.get('error_description') || q.get('error') || h.get('error')
   if (err) throw new Error(err)
   if (h.get('access_token')) {
@@ -177,17 +177,17 @@ export async function finishOAuth(fromUrl = window.location.href) {
   }
   if (pending.provider === 'onedrive') body.scope = p.scope
   const r = await postForm(p.token, body)
-  if (!r.ok) throw new Error(r.data?.error_description || r.data?.error || 'Échec de la connexion')
+  if (!r.ok) throw new Error(r.data?.error_description || r.data?.error || 'Sign-in failed')
   setToken(pending.provider, { access: r.data.access_token, refresh: r.data.refresh_token, expires: Date.now() + ((r.data.expires_in || 3600) - 60) * 1000 })
   localStorage.removeItem(PENDING)
   return pending
 }
 
 export class AuthNeeded extends Error {
-  constructor(provider) { super('Reconnexion nécessaire'); this.provider = provider; this.auth = true }
+  constructor(provider) { super('Sign-in needed again'); this.provider = provider; this.auth = true }
 }
 
-// Jeton valide, rafraîchi automatiquement.
+// Valid token, refreshed automatically.
 export async function accessToken(provider) {
   const tok = getToken(provider)
   if (!tok) throw new AuthNeeded(provider)

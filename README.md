@@ -1,14 +1,14 @@
-# Bibliothèque
+# BookCraft
 
-Catalogue de livres (inspiré de Book Catalogue) avec interface façon One UI, couvertures, livres tendances,
-import/export (CSV, Excel/ODS, Book Catalogue, Calibre, liste d'ISBN, SQLite, JSON, ebooks) et synchronisation
-gratuite sur votre propre cloud : WebDAV/Nextcloud, OneDrive, Google Drive, Dropbox. Une bibliothèque peut être partagée
-avec des abonnés : le fichier reste sur le cloud de son créateur.
+Book catalogue inspired by Book Catalogue, with a Samsung One UI–style interface, covers, trending books,
+import/export (CSV, Excel/ODS, Book Catalogue, Calibre, ISBN list, SQLite, JSON, ebooks) and free sync to your own
+cloud: WebDAV/Nextcloud, OneDrive, Google Drive, Dropbox. A library can be shared with followers: the file stays in its
+creator’s cloud, and each member keeps their own reading status and ratings.
 
-Le site web et l'app Android partagent le même code. Documentation détaillée (formats d'import, Calibre, SQLite,
-synchronisation, partage, notifications) : dossier [`docs/`](docs/README.md).
+The website and the Android app share the same code. Detailed documentation: [`docs/`](docs/README.md) and the
+[wiki](https://github.com/garnajee/bookCraft/wiki).
 
-## Site web (sans Docker)
+## Website (without Docker)
 
 ```sh
 npm install
@@ -16,57 +16,61 @@ npm run build
 npx serve -s dist
 ```
 
-Le dossier à servir est `dist/` (n'importe quel serveur web statique, avec renvoi vers `index.html`).
-Ouvrir `dist/index.html` directement depuis le disque ne fonctionne pas.
+Serve the `dist/` folder with any static web server (with fallback to `index.html`).
+Opening `dist/index.html` straight from disk does not work.
 
-La clé Google Books se met dans `.env` (`VITE_GOOGLE_BOOKS_KEY=...`) ou dans l'app : Réglages › Identifiants des services.
-Pensez à restreindre la clé à l'adresse de votre site dans la console Google Cloud (restriction « Sites web »).
+The Google Books key goes in `.env` (`VITE_GOOGLE_BOOKS_KEY=...`); Google refuses keyless requests.
+Restrict the key to your site’s address in the Google Cloud console (“Websites” restriction).
 
 ## Docker
 
 ```sh
-cp .env.example .env    # puis remplir les valeurs
+cp .env.example .env    # then fill in the values
 docker compose up -d --build
 ```
 
-Le site est ensuite sur http://localhost:8080. Variables (fichier `.env`) :
+The site is then at http://localhost:8080. Variables (`.env` file):
 
-| Variable | Rôle |
+| Variable | Purpose |
 |---|---|
-| `GOOGLE_BOOKS_KEY` | Clé API Google Books (obligatoire : Google refuse les recherches sans clé) |
-| `ONEDRIVE_CLIENT_ID` | ID d'application Microsoft (portail Azure › Inscriptions d'applications, plateforme « Application monopage (SPA) », comptes personnels et professionnels, autorisation `Files.ReadWrite.All`) |
-| `GOOGLE_CLIENT_ID` | ID client OAuth « Application Web » (API Google Drive et Google Picker activées) |
-| `DROPBOX_APP_KEY` | App key Dropbox (Scoped access : files.content.read/write, sharing.write) |
-| `GOOGLE_NATIVE_CLIENT_ID` | ID client Google de type iOS, pour la connexion Google Drive dans l'app Android |
-| `DOCS_URL` | Adresse de la documentation publiée (ex. `https://github.com/<compte>/<depot>/blob/main`) : ajoute un lien dans les aides (i) |
-| `NOTIFICATIONS_URL` | Flux de notifications JSON (par défaut `/notifications.json` du site, voir docs/notifications.md) |
-| `DAV_PROXY_TARGET` | Adresse de votre Nextcloud (ex. `https://cloud.exemple.fr`) si le navigateur est bloqué par CORS : les requêtes WebDAV passent alors par le serveur Docker |
+| `GOOGLE_BOOKS_KEY` | Google Books API key (required: Google refuses keyless searches) |
+| `ONEDRIVE_CLIENT_ID` | Microsoft application ID (see [docs/publisher.md](docs/publisher.md)) |
+| `GOOGLE_CLIENT_ID` | “Web application” OAuth client ID (Drive and Picker APIs enabled, see [docs/google.md](docs/google.md)) |
+| `GOOGLE_NATIVE_CLIENT_ID` | iOS-type Google client ID, for Google Drive sign-in in the Android app |
+| `DROPBOX_APP_KEY` | Dropbox app key (Scoped access: files.content.read/write, sharing.write) |
+| `GITHUB_REPO` | GitHub repository (`garnajee/bookCraft`): automatic new-version notice and author messages |
+| `NOTIFY_PUBLIC_KEY` | Public key printed by `node scripts/notify.mjs init` (only signed messages are shown) |
+| `DOCS_URL` | Address of the published documentation, used by the (i) help buttons |
+| `NOTIFICATIONS_URL` | JSON notification feed (default `/notifications.json` of the site, see [docs/notifications.md](docs/notifications.md)) |
+| `DAV_PROXY_TARGET` | Your Nextcloud address (e.g. `https://cloud.example.com`) if the browser is blocked by CORS: WebDAV requests then go through the Docker server |
 
-Adresses de retour à déclarer : `https://votre-domaine/oauth/` (site) et `fr.garnajee.bibliotheque://oauth` (app Android, OneDrive et Dropbox). Détails : docs/synchronisation-partage.md.
-Les connexions OneDrive/Google demandent un site en HTTPS (ou `http://localhost`).
-
-Google Drive : l'accès complet au Drive est un droit « restreint ». Tant que l'écran de consentement Google est en mode « test »,
-ajoutez votre compte Google et celui de chaque abonné comme « utilisateurs test », sinon Google affiche « accès bloqué ».
+Return addresses to register: `https://your-domain/oauth/` (website) and `fr.garnajee.bibliotheque://oauth`
+(Android app, OneDrive and Dropbox). OneDrive/Google sign-in requires HTTPS (or `http://localhost`).
 
 ## Android
 
 ```sh
-npm run android:apk      # construit le site puis l'APK de debug
+npm run android:apk      # builds the website then the debug APK
 ```
 
-Il faut Android Studio (Java 21 fourni par Android Studio : `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`).
-L'APK est dans `android/app/build/outputs/apk/debug/`. Vous pouvez aussi installer le site comme une application
-depuis Chrome (« Ajouter à l'écran d'accueil »).
+Requires Android Studio (Java 21 shipped with Android Studio: `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`).
+The APK is in `android/app/build/outputs/apk/debug/`. The website can also be installed as an app from Chrome
+(“Add to Home screen”).
 
-Dans l'app Android, la connexion s'ouvre dans un onglet de navigateur intégré (Custom Tab) puis revient dans l'app.
-Pour Google Drive, construisez l'APK avec `GOOGLE_NATIVE_CLIENT_ID=<id client iOS> npm run android:apk` et mettez le même ID
-dans `app/.env` (`VITE_GOOGLE_NATIVE_CLIENT_ID`). Les identifiants sont intégrés à la construction : les utilisateurs n'ont rien
-à saisir (voir [docs/editeur.md](docs/editeur.md) et [docs/google.md](docs/google.md)). Wiki : https://github.com/garnajee/bookCraft/wiki
+In the Android app, sign-in opens in a built-in browser tab (Custom Tab) and comes back to the app. Barcode scanning uses
+the native Google ML Kit reader. For Google Drive, build the APK with `GOOGLE_NATIVE_CLIENT_ID=<iOS client id> npm run android:apk`
+and put the same ID in `app/.env` (`VITE_GOOGLE_NATIVE_CLIENT_ID`). IDs are built in at build time: users have nothing to enter.
 
-## Partage d'une bibliothèque
+## Sharing a library
 
-1. Le propriétaire active la synchronisation (Réglages › la bibliothèque › Synchronisation cloud) dans un dossier dédié.
-2. Partage › Ajouter un abonné : l'accès au dossier est donné à son compte (e-mail Microsoft/Google/Dropbox ou utilisateur Nextcloud), ou par lien public Nextcloud.
-3. Le propriétaire envoie le code d'invitation ; l'abonné le colle dans Réglages › Rejoindre une bibliothèque partagée.
+1. The owner turns on sync (Settings › the library › Cloud sync) in a dedicated folder.
+2. Share › Add a follower: the follower’s account (Microsoft/Google/Dropbox email or Nextcloud user) gets access to the folder,
+   or a public Nextcloud link is created.
+3. The owner sends the invitation code; the follower pastes it in Settings › Join a shared library.
 
-Chaque modification est fusionnée livre par livre (la plus récente gagne).
+Changes are merged book by book (the most recent wins); read status and ratings are merged per member.
+
+## Notifications
+
+`node scripts/notify.mjs send "Title" "Message"` publishes a signed message to every app; new GitHub releases are
+announced automatically. See [docs/notifications.md](docs/notifications.md).

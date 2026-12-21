@@ -4,13 +4,13 @@ import Icon from './Icon'
 import { pushBackHandler } from '../platform'
 import { compressImage } from '../covers'
 
-// Recadrage d'une photo de couverture, comme les applis qui scannent des pages en PDF :
-// détection automatique des 4 coins, coins déplaçables avec loupe, puis redressement de la perspective.
+// Cover photo cropping, like apps that scan paper pages to PDF:
+// automatic detection of the 4 corners, draggable corners with a magnifier, then perspective correction.
 
-const MAX_SRC = 1600 // taille de travail de la photo
-const DETECT = 320 // taille de l'image d'analyse
+const MAX_SRC = 1600 // working size of the photo
+const DETECT = 320 // size of the analysis image
 
-// ---------- Détection des coins ----------
+// ---------- Corner detection ----------
 function otsu(hist, total) {
   let sum = 0
   for (let i = 0; i < 256; i++) sum += i * hist[i]
@@ -37,12 +37,12 @@ export function detectCorners(src) {
   g.filter = 'blur(1.5px)'
   g.drawImage(src, 0, 0, w, h)
   const px = g.getImageData(0, 0, w, h).data
-  // Couleur du fond : médiane des pixels du bord.
+  // Background colour: median of the border pixels.
   const border = []
   for (let x = 0; x < w; x++) for (const y of [0, 1, h - 2, h - 1]) border.push((y * w + x) * 4)
   for (let y = 0; y < h; y++) for (const x of [0, 1, w - 2, w - 1]) border.push((y * w + x) * 4)
   const med = [0, 1, 2].map((ch) => border.map((i) => px[i + ch]).sort((a, b) => a - b)[border.length >> 1])
-  // Distance au fond + contours, seuillage automatique (Otsu).
+  // Distance to the background + edges, automatic threshold (Otsu).
   const d = new Uint8ClampedArray(w * h)
   const hist = new Array(256).fill(0)
   for (let i = 0; i < w * h; i++) {
@@ -52,7 +52,7 @@ export function detectCorners(src) {
     hist[d[i]]++
   }
   const th = Math.max(18, otsu(hist, w * h))
-  // Plus grande zone connexe au-dessus du seuil.
+  // Largest connected area above the threshold.
   const lab = new Int32Array(w * h).fill(-1)
   let bestId = -1, bestSize = 0
   const stack = new Int32Array(w * h)
@@ -75,7 +75,7 @@ export function detectCorners(src) {
   }
   const fallback = () => [[0.08, 0.06], [0.92, 0.06], [0.92, 0.94], [0.08, 0.94]].map(([x, y]) => [x * src.width, y * src.height])
   if (bestId < 0 || bestSize < w * h * 0.08 || bestSize > w * h * 0.97) return fallback()
-  // Coins = points extrêmes selon les diagonales.
+  // Corners = extreme points along the diagonals.
   let tl = [0, 0, Infinity], tr = [0, 0, -Infinity], br = [0, 0, -Infinity], bl = [0, 0, Infinity]
   for (let p = 0; p < w * h; p++) {
     if (lab[p] !== bestId) continue
@@ -86,7 +86,7 @@ export function detectCorners(src) {
     if (x - y < bl[2]) bl = [x, y, x - y]
   }
   const quad = [tl, tr, br, bl].map(([x, y]) => [(x + 0.5) / k, (y + 0.5) / k])
-  // Forme trop écrasée : détection douteuse.
+  // Shape too flat: doubtful detection.
   const area = Math.abs(quad.reduce((a, [x, y], i) => { const [x2, y2] = quad[(i + 1) % 4]; return a + x * y2 - x2 * y }, 0)) / 2
   if (area < src.width * src.height * 0.06) return fallback()
   return quad
@@ -166,7 +166,7 @@ export default function CoverCropper({ file, onDone, onCancel }) {
 
   useEffect(() => pushBackHandler(() => onCancel()), [onCancel])
 
-  // Chargement de la photo (orientation EXIF respectée), réduite à la taille de travail.
+  // Load the photo (EXIF orientation respected), reduced to the working size.
   useEffect(() => {
     let alive = true
     ;(async () => {
@@ -183,7 +183,7 @@ export default function CoverCropper({ file, onDone, onCancel }) {
     return () => { alive = false }
   }, [file])
 
-  // Mise à l'échelle de la photo dans l'écran.
+  // Fit the photo to the screen.
   useEffect(() => {
     if (!src || !stage.current) return
     const fit = () => {
@@ -213,7 +213,7 @@ export default function CoverCropper({ file, onDone, onCancel }) {
     const q = quad.slice()
     q[drag] = [x, y]
     setQuad(q)
-    // Loupe : zone agrandie autour du coin.
+    // Magnifier: enlarged area around the corner.
     const L = loupe.current
     if (L) {
       const lg = L.getContext('2d')
@@ -249,7 +249,7 @@ export default function CoverCropper({ file, onDone, onCancel }) {
   const dragged = drag >= 0 && pts ? pts[drag] : null
   return createPortal(
     <div className="crop-screen">
-      <div className="crop-hint">{drag >= 0 ? 'Placez le coin exactement sur l’angle du livre' : 'Coins détectés automatiquement : déplacez-les si besoin'}</div>
+      <div className="crop-hint">{drag >= 0 ? 'Place the corner exactly on the corner of the book' : 'Corners detected automatically: move them if needed'}</div>
       <div className="crop-stage" ref={stage} onPointerMove={move} onPointerUp={() => setDrag(-1)} onPointerCancel={() => setDrag(-1)}>
         {!src && <div className="spinner" style={{ marginTop: '40vh' }} />}
         <canvas className="photo" ref={photo} />
@@ -266,11 +266,11 @@ export default function CoverCropper({ file, onDone, onCancel }) {
         {dragged && <canvas className="crop-loupe" ref={loupe} style={{ left: Math.max(4, dragged[0] - 55), top: Math.max(4, dragged[1] - 150) }} />}
       </div>
       <div className="crop-bar">
-        <button onClick={onCancel}><Icon name="close" />Annuler</button>
+        <button onClick={onCancel}><Icon name="close" />Cancel</button>
         <button onClick={() => src && setQuad(detectCorners(src))}><Icon name="bolt" />Auto</button>
-        <button onClick={() => src && setQuad([[0, 0], [src.width, 0], [src.width, src.height], [0, src.height]])}><Icon name="image" />Tout</button>
-        <button onClick={() => src && rotate()}><Icon name="refresh" />Pivoter</button>
-        <button className="primary" disabled={!quad || busy} onClick={done}><Icon name="check" size={20} />{busy ? '…' : 'Valider'}</button>
+        <button onClick={() => src && setQuad([[0, 0], [src.width, 0], [src.width, src.height], [0, src.height]])}><Icon name="image" />Full</button>
+        <button onClick={() => src && rotate()}><Icon name="refresh" />Rotate</button>
+        <button className="primary" disabled={!quad || busy} onClick={done}><Icon name="check" size={20} />{busy ? '…' : 'Apply'}</button>
       </div>
     </div>,
     document.body,

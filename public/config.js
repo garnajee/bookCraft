@@ -1,4 +1,4 @@
-// Configuration d'exécution. En Docker, ce fichier est régénéré depuis les variables d'environnement.
+// Runtime configuration. With Docker, this file is regenerated from the environment variables.
 window.APP_CONFIG = {
   googleBooksKey: '',
   onedriveClientId: '',

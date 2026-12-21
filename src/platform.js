@@ -1,10 +1,10 @@
-// Ce qui dépend de la plateforme (site web ou app Android) : retour arrière, son, vibration, requêtes natives.
+// Platform-specific code (website or Android app): back button, sound, vibration, native requests.
 import { Capacitor, CapacitorHttp } from '@capacitor/core'
 import { getSettings } from './config'
 
 export const isNative = () => Capacitor.isNativePlatform()
 
-// ---------- Pile des feuilles ouvertes (le bouton retour Android ferme la plus récente) ----------
+// ---------- Stack of open sheets (the Android back button closes the most recent) ----------
 const sheetStack = []
 export function pushBackHandler(fn) {
   sheetStack.push(fn)
@@ -16,7 +16,7 @@ export function popBackHandler() {
   return false
 }
 
-// ---------- Son et vibration à l'ajout d'un livre ----------
+// ---------- Sound and vibration when a book is added ----------
 let audioCtx
 function beep() {
   try {
@@ -34,7 +34,7 @@ function beep() {
       o.start(t + d)
       o.stop(t + d + 0.13)
     }
-  } catch { /* pas de son disponible */ }
+  } catch { /* no sound available */ }
 }
 async function vibrate(kind) {
   if (isNative()) {
@@ -47,14 +47,14 @@ async function vibrate(kind) {
   }
   navigator.vibrate?.(kind === 'error' ? [40, 60, 40] : 50)
 }
-// kind : 'success' (livre ajouté) | 'scan' (code lu) | 'error'
+// kind: 'success' (book added) | 'scan' (code read) | 'error'
 export function feedback(kind = 'success') {
   const s = getSettings()
   if (s.sound !== false && kind !== 'error') beep()
   if (s.haptics !== false) vibrate(kind)
 }
 
-// ---------- Requêtes sans en-tête Origin (échange de jetons OAuth dans l'app Android) ----------
+// ---------- Requests without an Origin header (OAuth token exchange in the Android app) ----------
 export async function postForm(url, params) {
   const body = new URLSearchParams(params)
   if (isNative()) {
@@ -66,7 +66,7 @@ export async function postForm(url, params) {
   return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) }
 }
 
-// Téléchargement d'une image sans contrainte CORS (app Android uniquement).
+// Image download without CORS restriction (Android app only).
 export async function nativeGetBlob(url) {
   const r = await CapacitorHttp.get({ url, responseType: 'blob' })
   if (r.status === 404) return null

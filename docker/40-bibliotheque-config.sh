@@ -1,5 +1,5 @@
 #!/bin/sh
-# Écrit la configuration d'exécution depuis les variables d'environnement du docker-compose.
+# Writes the runtime configuration from the docker-compose environment variables.
 set -e
 esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 PROXY=""

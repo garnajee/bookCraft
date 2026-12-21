@@ -1,6 +1,6 @@
-// Synchronisation : toute la bibliothèque tient dans un fichier compressé (gzip) sur le cloud du créateur.
-// Fusion livre par livre (la fiche la plus récente gagne) ; les données personnelles (lu, note…) et la liste
-// des membres sont fusionnées utilisateur par utilisateur, pour que personne n'écrase celles des autres.
+// Sync: the whole library fits in a compressed (gzip) file in the creator’s cloud.
+// Merged book by book (the most recent record wins); personal data (read, rating…) and the member list
+// are merged user by user, so nobody overwrites anyone else’s.
 import { db, now, EMPTY_BOOK, memberEntry } from '../db'
 import { me } from '../profile'
 import { getProvider, isConnected } from './providers'
@@ -29,7 +29,7 @@ export async function decodeSyncFile(bytes) {
   }
   return JSON.parse(new TextDecoder().decode(bytes))
 }
-// Seuls les champs renseignés sont envoyés (fichier plus petit) ; ils sont recomplétés à la lecture.
+// Only filled-in fields are sent (smaller file); they are completed again when reading.
 function compact(b) {
   const out = {}
   for (const [k, v] of Object.entries(b)) {
@@ -71,7 +71,7 @@ export async function syncLibrary(libId) {
   if (!lib?.sync?.provider) return { skipped: true }
   const s = lib.sync
   if (!s.creds && !isConnected(s.provider)) {
-    setStatus(libId, { state: 'auth', message: 'Compte cloud déconnecté' })
+    setStatus(libId, { state: 'auth', message: 'Cloud account disconnected' })
     return { skipped: true }
   }
   setStatus(libId, { state: 'syncing' })
@@ -89,7 +89,7 @@ export async function syncLibrary(libId) {
       const remoteBooks = (remoteData?.books || []).map((b) => expand(b, libId))
       const merged = mergeBooks(localBooks, remoteBooks)
 
-      // Métadonnées de la bibliothèque : la plus récente gagne, membres fusionnés un par un.
+      // Library metadata: the most recent wins, members merged one by one.
       let meta = libraryMeta(current)
       const rl = remoteData?.library
       if (rl && (rl.updatedAt || 0) > (current.updatedAt || 0)) meta = { ...meta, ...rl, id: libId }
@@ -113,7 +113,7 @@ export async function syncLibrary(libId) {
         })
         const added = merged.filter((b) => !before.has(b.id) && !b.deleted).length
         if (added && current.sync.lastSync) {
-          notify({ title: `${added} nouveau(x) livre(s) dans « ${meta.name} »`, body: 'Ajoutés depuis un autre appareil ou par un membre.', kind: 'sync', link: '/' })
+          notify({ title: `${added} new book(s) in “${meta.name}”`, body: 'Added from another device or by a member.', kind: 'sync', link: '/' })
         }
         result = { pulled: added, total: merged.filter((b) => !b.deleted).length }
         break
@@ -122,17 +122,17 @@ export async function syncLibrary(libId) {
         throw e
       }
     }
-    setStatus(libId, { state: 'ok', message: 'Synchronisé' })
+    setStatus(libId, { state: 'ok', message: 'Synced' })
     return result
   } catch (e) {
     console.error(e)
     setStatus(libId, { state: e.auth ? 'auth' : 'error', message: e.message })
-    if (e.auth) notify({ id: `auth:${libId}:${new Date().toDateString()}`, title: 'Reconnexion au cloud nécessaire', body: `La bibliothèque « ${lib.name} » ne peut plus se synchroniser : reconnectez votre compte dans Réglages.`, kind: 'error', link: '/reglages' })
+    if (e.auth) notify({ id: `auth:${libId}:${new Date().toDateString()}`, title: 'Cloud sign-in needed again', body: `The library “${lib.name}” can no longer sync: reconnect your account in Settings.`, kind: 'error', link: '/settings' })
     throw e
   }
 }
 
-// Synchro automatique : après chaque modification, au démarrage et toutes les 5 minutes.
+// Automatic sync: after each change, at startup and every 5 minutes.
 const timers = {}
 export function startAutoSync() {
   const schedule = (libId, delay = 4000) => {
@@ -151,7 +151,7 @@ export function startAutoSync() {
   all()
 }
 
-// --- Code d'invitation pour les abonnés ---
+// --- Invitation code for followers ---
 export function makeInvite(lib, extra = {}) {
   const s = lib.sync
   const data = {

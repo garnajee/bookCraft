@@ -18,13 +18,13 @@ import { isNative, popBackHandler } from './platform'
 import { useUnreadCount } from './notifications'
 
 const NAV = [
-  { to: '/', label: 'Bibliothèque', icon: 'library', end: true },
-  { to: '/tendances', label: 'Tendances', icon: 'trending' },
-  { to: '/echanges', label: 'Import/Export', icon: 'swap' },
-  { to: '/reglages', label: 'Réglages', icon: 'settings' },
+  { to: '/', label: 'Library', icon: 'library', end: true },
+  { to: '/trending', label: 'Trending', icon: 'trending' },
+  { to: '/import-export', label: 'Import/Export', icon: 'swap' },
+  { to: '/settings', label: 'Settings', icon: 'settings' },
 ]
 
-// Bouton retour Android : ferme d'abord la feuille ouverte, sinon revient d'un écran ; à l'accueil, met l'app en arrière-plan.
+// Android back button: first closes the open sheet, otherwise goes back one screen; on the home screen, sends the app to the background.
 function useAndroidBack() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -50,29 +50,29 @@ function Shell() {
   const { pathname } = useLocation()
   const unread = useUnreadCount()
   useAndroidBack()
-  const isActive = (n) => (n.end ? pathname === '/' || ['/livre', '/edition', '/ajouter'].some((p) => pathname.startsWith(p)) : pathname.startsWith(n.to) || (n.to === '/reglages' && ['/cloud', '/partage', '/notifications'].some((p) => pathname.startsWith(p))))
+  const isActive = (n) => (n.end ? pathname === '/' || ['/book', '/edit', '/add'].some((p) => pathname.startsWith(p)) : pathname.startsWith(n.to) || (n.to === '/settings' && ['/cloud', '/share', '/notifications'].some((p) => pathname.startsWith(p))))
   return (
     <div className="app">
       <OfflineBanner />
       <nav className="side-nav" aria-label="Navigation">
-        <div className="side-brand"><img src="/icon.svg" alt="" /> Bibliothèque</div>
+        <div className="side-brand"><img src="/icon.svg" alt="" /> BookCraft</div>
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} className={() => `side-item${isActive(n) ? ' active' : ''}`}>
-            <Icon name={n.icon} /> {n.label}{n.to === '/reglages' && unread > 0 && <span className="notif-dot" />}
+            <Icon name={n.icon} /> {n.label}{n.to === '/settings' && unread > 0 && <span className="notif-dot" />}
           </NavLink>
         ))}
       </nav>
       <main className="main">
         <Routes>
           <Route path="/" element={<Library />} />
-          <Route path="/livre" element={<BookDetail />} />
-          <Route path="/edition" element={<BookEdit />} />
-          <Route path="/ajouter" element={<AddBook />} />
-          <Route path="/tendances" element={<Trending />} />
-          <Route path="/echanges" element={<ImportExport />} />
-          <Route path="/reglages" element={<Settings />} />
+          <Route path="/book" element={<BookDetail />} />
+          <Route path="/edit" element={<BookEdit />} />
+          <Route path="/add" element={<AddBook />} />
+          <Route path="/trending" element={<Trending />} />
+          <Route path="/import-export" element={<ImportExport />} />
+          <Route path="/settings" element={<Settings />} />
           <Route path="/cloud" element={<CloudSetup />} />
-          <Route path="/partage" element={<Sharing />} />
+          <Route path="/share" element={<Sharing />} />
           <Route path="/oauth" element={<OAuthCallback />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="*" element={<Library />} />
@@ -81,7 +81,7 @@ function Shell() {
       <nav className="bottom-nav" aria-label="Navigation">
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} className={() => `nav-item${isActive(n) ? ' active' : ''}`}>
-            <span className="pill"><Icon name={n.icon} />{n.to === '/reglages' && unread > 0 && <span className="notif-dot" />}</span>
+            <span className="pill"><Icon name={n.icon} />{n.to === '/settings' && unread > 0 && <span className="notif-dot" />}</span>
             {n.label}
           </NavLink>
         ))}

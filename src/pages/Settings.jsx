@@ -35,7 +35,7 @@ function AccountName({ provider }) {
       setName(n)
     }).catch(() => {})
   }, [provider, key])
-  return name || 'Connecté'
+  return name || 'Connected'
 }
 
 export function WebDavSheet({ open, onClose, onDone }) {
@@ -48,7 +48,7 @@ export function WebDavSheet({ open, onClose, onDone }) {
   const fullUrl = () => {
     let u = url.trim()
     if (u && !/^https?:\/\//.test(u)) u = 'https://' + u
-    // Pour Nextcloud, on complète l'adresse WebDAV à partir de l'adresse du serveur.
+    // For Nextcloud, the WebDAV address is completed from the server address.
     if (u && !/remote\.php|\/dav|webdav/i.test(u) && user) u = u.replace(/\/$/, '') + `/remote.php/dav/files/${encodeURIComponent(user)}/`
     return u
   }
@@ -58,25 +58,25 @@ export function WebDavSheet({ open, onClose, onDone }) {
     try {
       await getProvider('webdav', acc).list({ path: '' })
       setDavAccount(acc)
-      toast('Connexion WebDAV réussie')
+      toast('WebDAV connection successful')
       onDone?.()
       onClose()
     } catch (e) {
-      toast(`${e.message}${/fetch/i.test(e.message) ? ' (adresse injoignable ou CORS : voir l’aide)' : ''}`)
+      toast(`${e.message}${/fetch/i.test(e.message) ? ' (address unreachable or CORS: see the help)' : ''}`)
     }
     setBusy(false)
   }
   return (
     <Sheet open={open} onClose={onClose} title="WebDAV / Nextcloud"
-      actions={<><button className="btn text" onClick={onClose}>Annuler</button><button className="btn text" onClick={test} disabled={busy || !url}>{busy ? 'Test…' : 'Se connecter'}</button></>}>
+      actions={<><button className="btn text" onClick={onClose}>Cancel</button><button className="btn text" onClick={test} disabled={busy || !url}>{busy ? 'Test…' : 'Sign in'}</button></>}>
       <div style={{ padding: '0 8px' }}>
-        <Field label="Adresse du serveur" value={url} onChange={setUrl} placeholder="https://cloud.exemple.fr" />
-        <Field label="Utilisateur" value={user} onChange={setUser} />
-        <Field label="Mot de passe d’application" type="password" value={password} onChange={setPassword} />
+        <Field label="Server address" value={url} onChange={setUrl} placeholder="https://cloud.example.com" />
+        <Field label="Username" value={user} onChange={setUser} />
+        <Field label="App password" type="password" value={password} onChange={setPassword} />
       </div>
       <div className="hint" style={{ paddingTop: 8 }}>
-        Nextcloud : créez un mot de passe d’application dans Paramètres › Sécurité. L’adresse WebDAV complète (…/remote.php/dav/files/utilisateur/) est déduite automatiquement.
-        {cfg('davProxy') ? ' Le relais du serveur Docker est actif.' : ''}
+        Nextcloud: create an app password in Settings › Security. The full WebDAV address (…/remote.php/dav/files/user/) is worked out automatically.
+        {cfg('davProxy') ? ' The Docker server relay is active.' : ''}
       </div>
     </Sheet>
   )
@@ -109,10 +109,10 @@ export default function Settings() {
   const unread = useUnreadCount()
   useEffect(() => { cacheStats().then(setStats); coverFormat().then(setFmt) }, [])
 
-  // Le pseudo est partagé avec les membres des bibliothèques (synchro automatique ensuite).
+  // The nickname is shared with library members (synced automatically afterwards).
   const savePseudo = async () => {
     const p = pseudo.trim().slice(0, 30)
-    if (!p) return toast('Choisissez un pseudo')
+    if (!p) return toast('Choose a nickname')
     setProfile({ pseudo: p })
     for (const l of await db.libraries.toArray()) {
       const members = { ...(l.members || {}), [getProfile().id]: { pseudo: p, role: l.role === 'follower' ? 'follower' : 'owner', updatedAt: Date.now() } }
@@ -120,9 +120,9 @@ export default function Settings() {
       if (l.sync) window.dispatchEvent(new CustomEvent('library-changed', { detail: l.id }))
     }
     setPseudoOpen(false)
-    toast(`Vous êtes maintenant ${displayName(p, getProfile().id)}`)
+    toast(`You are now ${displayName(p, getProfile().id)}`)
   }
-  // Même identité sur un autre appareil : les lectures et notes sont rattachées à ce profil.
+  // Same identity on another device: reading and ratings are tied to this profile.
   const importProfile = async () => {
     try {
       const j = readProfileCode(codeIn)
@@ -143,8 +143,8 @@ export default function Settings() {
       }
       setProfile({ id: j.id, pseudo: j.pseudo })
       setCodeOpen(false)
-      toast('Profil récupéré')
-    } catch (e) { toast(e.message || 'Code invalide') }
+      toast('Profile restored')
+    } catch (e) { toast(e.message || 'Invalid code') }
   }
 
   const applyTheme = (t) => {
@@ -156,14 +156,14 @@ export default function Settings() {
 
   const connect = async (p) => {
     if (p === 'webdav') return setDav(true)
-    if (!clientIdFor(p)) return toast(`La connexion ${PROVIDER_INFO[p].label} n’est pas encore activée dans cette version de l’app.`)
-    try { await startOAuth(p); toast(`${PROVIDER_INFO[p].label} connecté`) } catch (e) { toast(e.message) }
+    if (!clientIdFor(p)) return toast(`Signing in to ${PROVIDER_INFO[p].label} is not enabled in this version of the app yet.`)
+    try { await startOAuth(p); toast(`${PROVIDER_INFO[p].label} connected`) } catch (e) { toast(e.message) }
   }
   const disconnect = (p) => {
     if (p === 'webdav') setDavAccount(null)
     else setToken(p, null)
     localStorage.removeItem(`biblio.account.${p}`)
-    toast('Compte déconnecté')
+    toast('Account disconnected')
   }
 
   const openKeys = () => {
@@ -178,109 +178,109 @@ export default function Settings() {
   const sel = libs.find((l) => l.id === libSel)
 
   return (
-    <Page title="Réglages" actions={<Bell />}>
-      <Label>Mon profil</Label>
+    <Page title="Settings" actions={<Bell />}>
+      <Label>My profile</Label>
       <Card>
-        <Row icon="user" color="#3e7bfa" title={profile.pseudo ? displayName(profile.pseudo, profile.id) : 'Choisir un pseudo'}
-          sub={profile.pseudo ? 'Visible par les membres de vos bibliothèques partagées · toucher pour modifier' : 'Pour que les membres sachent avec qui ils partagent'}
+        <Row icon="user" color="#3e7bfa" title={profile.pseudo ? displayName(profile.pseudo, profile.id) : 'Choose a nickname'}
+          sub={profile.pseudo ? 'Visible to the members of your shared libraries · tap to change' : 'So members know who they share with'}
           chevron onClick={() => { setPseudo(profile.pseudo || ''); setPseudoOpen(true) }} />
-        <Row icon="copy" color="#8e8e93" title="Utiliser mon profil sur un autre appareil" sub="Code de profil à copier ou à coller" chevron onClick={() => { setCodeIn(''); setCodeOpen(true) }} />
+        <Row icon="copy" color="#8e8e93" title="Use my profile on another device" sub="Profile code to copy or paste" chevron onClick={() => { setCodeIn(''); setCodeOpen(true) }} />
       </Card>
-      <div className="hint">Le pseudo peut être changé à tout moment et plusieurs personnes peuvent avoir le même : le code #{profile.id.replace(/-/g, '').slice(0, 4).toUpperCase()}, propre à votre profil, les distingue.</div>
+      <div className="hint">The nickname can be changed at any time and several people can have the same one: the code #{profile.id.replace(/-/g, '').slice(0, 4).toUpperCase()}, unique to your profile, tells them apart.</div>
 
-      <Label>Bibliothèques</Label>
+      <Label>Libraries</Label>
       <Card>
         {libs.map((l) => (
           <Row key={l.id} icon={l.role === 'follower' ? 'users' : 'library'} color={l.color} title={l.name}
-            sub={[l.role === 'follower' ? `Partagée par ${l.owner || 'un autre utilisateur'}` : l.followers?.length ? `${l.followers.length} abonné(s)` : 'Personnelle',
-              l.sync ? `${PROVIDER_INFO[l.sync.provider].label}, synchro ${timeAgo(l.sync.lastSync)}` : 'Non synchronisée'].join(' · ')}
+            sub={[l.role === 'follower' ? `Shared by ${l.owner || 'another user'}` : l.followers?.length ? `${l.followers.length} follower(s)` : 'Personal',
+              l.sync ? `${PROVIDER_INFO[l.sync.provider].label}, synced ${timeAgo(l.sync.lastSync)}` : 'Not synced'].join(' · ')}
             chevron onClick={() => { setLibSel(l.id); setName(l.name) }} />
         ))}
-        <Row icon="plus" color="#8e8e93" title="Nouvelle bibliothèque" onClick={() => { setName(''); setNewLib(true) }} />
-        <Row icon="users" color="#24a148" title="Rejoindre une bibliothèque partagée" sub="Avec le code reçu du propriétaire" chevron to="/partage?join=1" />
+        <Row icon="plus" color="#8e8e93" title="New library" onClick={() => { setName(''); setNewLib(true) }} />
+        <Row icon="users" color="#24a148" title="Join a shared library" sub="With the code received from the owner" chevron to="/share?join=1" />
       </Card>
 
-      <Label>Comptes cloud</Label>
+      <Label>Cloud accounts</Label>
       <Card>
         {Object.entries(PROVIDER_INFO).map(([p, info]) => (
           <Row key={p} icon="cloud" color={info.color} title={info.label}
-            sub={accounts[p] ? <AccountName provider={p} /> : p === 'webdav' || clientIdFor(p) ? 'Non connecté' : 'Pas encore disponible dans cette version'} subAccent={accounts[p]}
-            end={accounts[p] ? <button className="btn text" onClick={() => disconnect(p)}>Déconnecter</button> : <button className="btn text" disabled={p !== 'webdav' && !clientIdFor(p)} onClick={() => connect(p)}>Se connecter</button>} />
+            sub={accounts[p] ? <AccountName provider={p} /> : p === 'webdav' || clientIdFor(p) ? 'Not connected' : 'Not available in this version yet'} subAccent={accounts[p]}
+            end={accounts[p] ? <button className="btn text" onClick={() => disconnect(p)}>Disconnect</button> : <button className="btn text" disabled={p !== 'webdav' && !clientIdFor(p)} onClick={() => connect(p)}>Sign in</button>} />
         ))}
       </Card>
-      <div className="hint">Gratuit : vos livres sont enregistrés dans votre propre cloud. « Se connecter » ouvre la page officielle de Microsoft, Google ou Dropbox ; rien d’autre à saisir.</div>
+      <div className="hint">Free: your books are saved in your own cloud. “Sign in” opens the official Microsoft, Google or Dropbox page; nothing else to enter.</div>
 
-      <Label>Scan et ajout</Label>
+      <Label>Scanning and adding</Label>
       <Card>
-        <Row icon="volume" color="#f2994a" title="Son à l’ajout d’un livre" end={<Switch checked={prefs.sound !== false} onChange={(v) => { setPref({ sound: v }); v && feedback('success') }} label="Son" />} />
-        <Row icon="vibrate" color="#9b51e0" title="Retour haptique (vibration)" end={<Switch checked={prefs.haptics !== false} onChange={(v) => { setPref({ haptics: v }); v && feedback('scan') }} label="Vibration" />} />
+        <Row icon="volume" color="#f2994a" title="Sound when a book is added" end={<Switch checked={prefs.sound !== false} onChange={(v) => { setPref({ sound: v }); v && feedback('success') }} label="Son" />} />
+        <Row icon="vibrate" color="#9b51e0" title="Haptic feedback (vibration)" end={<Switch checked={prefs.haptics !== false} onChange={(v) => { setPref({ haptics: v }); v && feedback('scan') }} label="Vibration" />} />
       </Card>
 
-      <Label>Informations des livres</Label>
+      <Label>Book information</Label>
       <Card>
         <div className="tabs" style={{ margin: 4 }}>
-          {[['google', 'Google Books d’abord'], ['openlibrary', 'Open Library d’abord']].map(([v, l]) => (
+          {[['google', 'Google Books first'], ['openlibrary', 'Open Library first']].map(([v, l]) => (
             <button key={v} className={`tab${(prefs.metaSource || 'google') === v ? ' on' : ''}`} onClick={() => setPref({ metaSource: v })}>{l}</button>
           ))}
         </div>
       </Card>
-      <div className="hint">Les champs manquants sont complétés par l’autre source et chaque couverture est vérifiée avant d’être gardée. Sur la fiche d’un livre : Modifier › « Choisir la source des informations ».</div>
+      <div className="hint">Missing fields are completed by the other source and every cover is verified before being kept. On a book: Edit › “Choose the information source”.</div>
 
-      <Label>Couvertures</Label>
+      <Label>Covers</Label>
       <Card>
-        <Row icon="image" color="#2d9cdb" title="Taille maximale du cache" sub={stats ? `${stats.count} images · ${(stats.bytes / 1048576).toFixed(1)} Mo utilisés · format ${fmt}` : '…'}
+        <Row icon="image" color="#2d9cdb" title="Maximum cache size" sub={stats ? `${stats.count} images · ${(stats.bytes / 1048576).toFixed(1)} MB used · format ${fmt}` : '…'}
           end={<select className="input" style={{ width: 96, padding: '8px 10px' }} value={prefs.coverCacheMB || 40} onChange={(e) => { setPref({ coverCacheMB: Number(e.target.value) }); trimCoverCache().then(() => cacheStats().then(setStats)) }}>
-            {[10, 20, 40, 80, 150].map((n) => <option key={n} value={n}>{n} Mo</option>)}
+            {[10, 20, 40, 80, 150].map((n) => <option key={n} value={n}>{n} MB</option>)}
           </select>} />
-        <Row icon="trash" color="#8e8e93" title="Vider le cache des couvertures" sub="Les images seront retéléchargées au besoin" onClick={async () => { await clearCoverCache(); setStats(await cacheStats()); toast('Cache vidé') }} />
+        <Row icon="trash" color="#8e8e93" title="Clear the cover cache" sub="Images will be downloaded again when needed" onClick={async () => { await clearCoverCache(); setStats(await cacheStats()); toast('Cache cleared') }} />
       </Card>
 
-      <Label>Prêts</Label>
+      <Label>Loans</Label>
       <Card>
-        <Row icon="users" color="#f2994a" title="Ma liste de personnes" sub={borrowers.list.length ? borrowers.list.join(', ') : 'Aucune personne enregistrée'} chevron onClick={() => setPeople(true)} />
+        <Row icon="users" color="#f2994a" title="My list of people" sub={borrowers.list.length ? borrowers.list.join(', ') : 'No one saved yet'} chevron onClick={() => setPeople(true)} />
       </Card>
 
       <Label>Notifications</Label>
       <Card>
-        <Row icon="bell" color="#e5484d" title="Centre de notifications" sub={unread ? `${unread} non lue(s)` : 'Annonces, mises à jour, synchronisation'} chevron to="/notifications" />
+        <Row icon="bell" color="#e5484d" title="Notification centre" sub={unread ? `${unread} unread` : 'Announcements, updates, sync'} chevron to="/notifications" />
       </Card>
 
       <Label>Apparence</Label>
       <Card>
         <div className="tabs" style={{ margin: 4 }}>
-          {[['system', 'Système'], ['light', 'Clair'], ['dark', 'Sombre']].map(([v, l]) => (
+          {[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => (
             <button key={v} className={`tab${theme === v ? ' on' : ''}`} onClick={() => applyTheme(v)}>{l}</button>
           ))}
         </div>
       </Card>
 
-      <Label>Avancé</Label>
+      <Label>Advanced</Label>
       <Card>
-        <Row icon="key" color="#4f4f4f" title="Options développeur" sub="Réservé à l’éditeur de l’app : identifiants intégrés, dépôt GitHub, notifications" chevron onClick={openKeys} />
-        <Row icon="info" color="#8e8e93" title="À propos" sub={`Bibliothèque ${APP_VERSION} · catalogue de livres avec synchronisation cloud`} />
+        <Row icon="key" color="#4f4f4f" title="Developer options" sub="For the app publisher only: built-in IDs, GitHub repository, notifications" chevron onClick={openKeys} />
+        <Row icon="info" color="#8e8e93" title="About" sub={`BookCraft ${APP_VERSION} · book catalogue with cloud sync`} />
       </Card>
 
-      {/* Détail d'une bibliothèque */}
+      {/* Library details */}
       <Sheet open={!!sel} onClose={() => setLibSel(null)} title={sel?.name}>
         {sel && (
           <>
             <div style={{ padding: '0 8px' }}>
-              <Field label="Nom" value={name} onChange={setName} />
+              <Field label="Name" value={name} onChange={setName} />
             </div>
             <div className="chips" style={{ padding: '10px 24px' }}>
               {COLORS.map((c) => (
-                <button key={c} aria-label={`Couleur ${c}`} className="chip" style={{ width: 34, height: 34, padding: 0, background: c, borderColor: sel.color === c ? 'var(--text)' : 'transparent', borderWidth: 3 }} onClick={() => updateLibrary(sel.id, { color: c })} />
+                <button key={c} aria-label={`Colour ${c}`} className="chip" style={{ width: 34, height: 34, padding: 0, background: c, borderColor: sel.color === c ? 'var(--text)' : 'transparent', borderWidth: 3 }} onClick={() => updateLibrary(sel.id, { color: c })} />
               ))}
             </div>
-            {name.trim() && name !== sel.name && <Row icon="check" color="#3e7bfa" title="Renommer" onClick={() => updateLibrary(sel.id, { name: name.trim() }).then(() => toast('Renommée'))} />}
-            <Row icon="library" color={sel.color} title="Ouvrir" onClick={() => { setCurrentLibraryId(sel.id); navigate('/') }} />
-            {sel.role !== 'follower' && <Row icon="cloud" color="#0364b8" title="Synchronisation cloud" sub={sel.sync ? PROVIDER_INFO[sel.sync.provider].label : 'Choisir le cloud et le dossier'} chevron to={`/cloud?lib=${sel.id}`} />}
-            <Row icon="users" color="#24a148" title={sel.role === 'follower' ? 'Partage' : 'Partager avec des abonnés'} sub={sel.role === 'follower' ? `Propriétaire : ${sel.owner || '—'}` : `${sel.followers?.length || 0} abonné(s)`} chevron to={`/partage?lib=${sel.id}`} />
-            <Row icon="trash" color="#e5484d" danger title={sel.role === 'follower' ? 'Quitter cette bibliothèque' : 'Supprimer de cet appareil'}
-              sub={sel.sync ? 'Le fichier sur le cloud est conservé' : 'Les livres seront perdus'}
+            {name.trim() && name !== sel.name && <Row icon="check" color="#3e7bfa" title="Rename" onClick={() => updateLibrary(sel.id, { name: name.trim() }).then(() => toast('Renamed'))} />}
+            <Row icon="library" color={sel.color} title="Open" onClick={() => { setCurrentLibraryId(sel.id); navigate('/') }} />
+            {sel.role !== 'follower' && <Row icon="cloud" color="#0364b8" title="Cloud sync" sub={sel.sync ? PROVIDER_INFO[sel.sync.provider].label : 'Choose the cloud and the folder'} chevron to={`/cloud?lib=${sel.id}`} />}
+            <Row icon="users" color="#24a148" title={sel.role === 'follower' ? 'Sharing' : 'Share with followers'} sub={sel.role === 'follower' ? `Owner: ${sel.owner || '—'}` : `${sel.followers?.length || 0} follower(s)`} chevron to={`/share?lib=${sel.id}`} />
+            <Row icon="trash" color="#e5484d" danger title={sel.role === 'follower' ? 'Leave this library' : 'Delete from this device'}
+              sub={sel.sync ? 'The file in the cloud is kept' : 'The books will be lost'}
               onClick={async () => {
-                if (libs.length < 2) return toast('Gardez au moins une bibliothèque')
-                if (!confirm(`Supprimer « ${sel.name} » de cet appareil ?`)) return
+                if (libs.length < 2) return toast('Keep at least one library')
+                if (!confirm(`Delete “${sel.name}” from this device?`)) return
                 await deleteLibrary(sel.id)
                 if (getCurrentLibraryId() === sel.id) setCurrentLibraryId(libs.find((l) => l.id !== sel.id).id)
                 setLibSel(null)
@@ -289,55 +289,55 @@ export default function Settings() {
         )}
       </Sheet>
 
-      <Sheet open={newLib} onClose={() => setNewLib(false)} title="Nouvelle bibliothèque"
-        actions={<><button className="btn text" onClick={() => setNewLib(false)}>Annuler</button><button className="btn text" disabled={!name.trim()} onClick={async () => { const l = await createLibrary(name.trim()); setNewLib(false); setCurrentLibraryId(l.id); toast('Bibliothèque créée') }}>Créer</button></>}>
-        <div style={{ padding: '0 8px' }}><Field label="Nom" value={name} onChange={setName} autoFocus placeholder="Ex. : Bibliothèque familiale" /></div>
-        {name && <div className="hint" style={{ paddingTop: 10 }}><span className="sync-dot" style={{ background: pickColor(name) }} /> Vous pourrez ensuite la synchroniser et la partager.</div>}
+      <Sheet open={newLib} onClose={() => setNewLib(false)} title="New library"
+        actions={<><button className="btn text" onClick={() => setNewLib(false)}>Cancel</button><button className="btn text" disabled={!name.trim()} onClick={async () => { const l = await createLibrary(name.trim()); setNewLib(false); setCurrentLibraryId(l.id); toast('Library created') }}>Create</button></>}>
+        <div style={{ padding: '0 8px' }}><Field label="Name" value={name} onChange={setName} autoFocus placeholder="E.g.: Family library" /></div>
+        {name && <div className="hint" style={{ paddingTop: 10 }}><span className="sync-dot" style={{ background: pickColor(name) }} /> You can then sync and share it.</div>}
       </Sheet>
 
       <WebDavSheet open={dav} onClose={() => setDav(false)} />
 
-      <Sheet open={pseudoOpen} onClose={() => setPseudoOpen(false)} title="Mon pseudo"
-        actions={<><button className="btn text" onClick={() => setPseudoOpen(false)}>Annuler</button><button className="btn text" onClick={savePseudo}>Enregistrer</button></>}>
-        <div style={{ padding: '0 8px' }}><Field label="Pseudo" value={pseudo} onChange={setPseudo} autoFocus placeholder="Ex. : Marie" /></div>
-        <div className="hint" style={{ paddingTop: 10 }}>Vous apparaîtrez comme <b>{displayName(pseudo.trim(), profile.id)}</b>.</div>
+      <Sheet open={pseudoOpen} onClose={() => setPseudoOpen(false)} title="My nickname"
+        actions={<><button className="btn text" onClick={() => setPseudoOpen(false)}>Cancel</button><button className="btn text" onClick={savePseudo}>Save</button></>}>
+        <div style={{ padding: '0 8px' }}><Field label="Nickname" value={pseudo} onChange={setPseudo} autoFocus placeholder="Ex. : Marie" /></div>
+        <div className="hint" style={{ paddingTop: 10 }}>You will appear as <b>{displayName(pseudo.trim(), profile.id)}</b>.</div>
       </Sheet>
 
-      <Sheet open={codeOpen} onClose={() => setCodeOpen(false)} title="Profil sur un autre appareil"
-        actions={<><button className="btn text" onClick={() => setCodeOpen(false)}>Fermer</button><button className="btn text" disabled={!codeIn.trim()} onClick={importProfile}>Utiliser ce code</button></>}>
+      <Sheet open={codeOpen} onClose={() => setCodeOpen(false)} title="Profile on another device"
+        actions={<><button className="btn text" onClick={() => setCodeOpen(false)}>Close</button><button className="btn text" disabled={!codeIn.trim()} onClick={importProfile}>Use this code</button></>}>
         <div style={{ padding: '0 24px' }}>
-          <div className="hint" style={{ padding: '0 0 8px' }}>Sur l’autre appareil, collez ce code pour y être reconnu comme la même personne (vos lectures et notes vous suivent) :</div>
-          <div className="code-box" onClick={() => navigator.clipboard?.writeText(profileCode()).then(() => toast('Code copié'))}>{profileCode()}</div>
-          <div className="hint" style={{ padding: '14px 0 8px' }}>Ou collez ici le code d’un autre appareil :</div>
+          <div className="hint" style={{ padding: '0 0 8px' }}>On the other device, paste this code to be recognised as the same person (your reading and ratings follow you):</div>
+          <div className="code-box" onClick={() => navigator.clipboard?.writeText(profileCode()).then(() => toast('Code copied'))}>{profileCode()}</div>
+          <div className="hint" style={{ padding: '14px 0 8px' }}>Or paste the code from another device here:</div>
           <textarea className="input" style={{ background: 'var(--bg)', borderRadius: 14, minHeight: 70 }} value={codeIn} onChange={(e) => setCodeIn(e.target.value)} placeholder="PRO1.…" />
         </div>
       </Sheet>
 
-      <Sheet open={people} onClose={() => setPeople(false)} title="Personnes à qui je prête">
+      <Sheet open={people} onClose={() => setPeople(false)} title="People I lend to">
         <div style={{ padding: '0 20px 8px', display: 'flex', gap: 8 }}>
-          <input className="input" style={{ background: 'var(--bg)' }} placeholder="Ajouter une personne" value={newPerson} onChange={(e) => setNewPerson(e.target.value)} />
-          <button className="btn primary" disabled={!newPerson.trim()} onClick={() => { const b = { ...borrowers, list: [...new Set([...borrowers.list, newPerson.trim()])].sort((x, y) => x.localeCompare(y, 'fr')) }; saveBorrowers(b); setBorrowers(b); setNewPerson('') }}>Ajouter</button>
+          <input className="input" style={{ background: 'var(--bg)' }} placeholder="Add a person" value={newPerson} onChange={(e) => setNewPerson(e.target.value)} />
+          <button className="btn primary" disabled={!newPerson.trim()} onClick={() => { const b = { ...borrowers, list: [...new Set([...borrowers.list, newPerson.trim()])].sort((x, y) => x.localeCompare(y, 'fr')) }; saveBorrowers(b); setBorrowers(b); setNewPerson('') }}>Add</button>
         </div>
         {borrowers.list.map((n) => (
-          <Row key={n} icon="user" color="#f2994a" title={n} end={<button className="icon-btn" aria-label={`Retirer ${n}`} onClick={() => { const b = { ...borrowers, list: borrowers.list.filter((x) => x !== n) }; saveBorrowers(b); setBorrowers(b) }}><Icon name="close" /></button>} />
+          <Row key={n} icon="user" color="#f2994a" title={n} end={<button className="icon-btn" aria-label={`Remove ${n}`} onClick={() => { const b = { ...borrowers, list: borrowers.list.filter((x) => x !== n) }; saveBorrowers(b); setBorrowers(b) }}><Icon name="close" /></button>} />
         ))}
       </Sheet>
 
-      <Sheet open={keys} onClose={() => setKeys(false)} title="Options développeur"
-        actions={<><button className="btn text" onClick={() => setKeys(false)}>Annuler</button><button className="btn text" onClick={() => { saveSettings(k); setKeys(false); toast('Enregistré') }}>Enregistrer</button></>}>
+      <Sheet open={keys} onClose={() => setKeys(false)} title="Developer options"
+        actions={<><button className="btn text" onClick={() => setKeys(false)}>Cancel</button><button className="btn text" onClick={() => { saveSettings(k); setKeys(false); toast('Saved') }}>Save</button></>}>
         <div style={{ padding: '0 8px' }}>
-          <Field label="Clé API Google Books (facultatif : utilisée seulement si Google refuse sans clé)" value={k.googleBooksKey} onChange={(v) => setK({ ...k, googleBooksKey: v })} />
-          <Field label="OneDrive : ID d’application (client)" value={k.onedriveClientId} onChange={(v) => setK({ ...k, onedriveClientId: v })} placeholder="xxxxxxxx-xxxx-…" />
-          <Field label="Google Drive : ID client OAuth" value={k.googleClientId} onChange={(v) => setK({ ...k, googleClientId: v })} placeholder="….apps.googleusercontent.com" />
-          <Field label="Google Picker : clé API (si différente)" value={k.googlePickerKey} onChange={(v) => setK({ ...k, googlePickerKey: v })} />
+          <Field label="Google Books API key (overrides the built-in key)" value={k.googleBooksKey} onChange={(v) => setK({ ...k, googleBooksKey: v })} />
+          <Field label="OneDrive: application (client) ID" value={k.onedriveClientId} onChange={(v) => setK({ ...k, onedriveClientId: v })} placeholder="xxxxxxxx-xxxx-…" />
+          <Field label="Google Drive: OAuth client ID" value={k.googleClientId} onChange={(v) => setK({ ...k, googleClientId: v })} placeholder="….apps.googleusercontent.com" />
+          <Field label="Google Picker: API key (if different)" value={k.googlePickerKey} onChange={(v) => setK({ ...k, googlePickerKey: v })} />
           <Field label="Dropbox : App key" value={k.dropboxAppKey} onChange={(v) => setK({ ...k, dropboxAppKey: v })} />
-          <Field label="Google Drive dans l’app Android : ID client natif (type iOS)" value={k.googleNativeClientId} onChange={(v) => setK({ ...k, googleNativeClientId: v })} />
-          <Field label="Adresse de la documentation (dépôt GitHub)" value={k.docsUrl} onChange={(v) => setK({ ...k, docsUrl: v })} placeholder="https://github.com/…/blob/main" />
-          <Field label="Dépôt GitHub (compte/depot) : nouvelles versions et messages" value={k.githubRepo} onChange={(v) => setK({ ...k, githubRepo: v.trim() })} placeholder={cfg('githubRepo') || 'compte/depot'} />
-          <Field label="Flux de notifications (JSON)" value={k.notificationsUrl} onChange={(v) => setK({ ...k, notificationsUrl: v })} placeholder="/notifications.json" />
+          <Field label="Google Drive in the Android app: native client ID (iOS type)" value={k.googleNativeClientId} onChange={(v) => setK({ ...k, googleNativeClientId: v })} />
+          <Field label="Documentation address (GitHub repository)" value={k.docsUrl} onChange={(v) => setK({ ...k, docsUrl: v })} placeholder="https://github.com/…/blob/main" />
+          <Field label="GitHub repository (account/repo): new versions and messages" value={k.githubRepo} onChange={(v) => setK({ ...k, githubRepo: v.trim() })} placeholder={cfg('githubRepo') || 'account/repo'} />
+          <Field label="Notification feed (JSON)" value={k.notificationsUrl} onChange={(v) => setK({ ...k, notificationsUrl: v })} placeholder="/notifications.json" />
         </div>
         <div className="hint" style={{ paddingTop: 10 }}>
-          Ces réglages sont normalement intégrés à l’app par l’éditeur (fichier .env à la construction, ou docker-compose) : les utilisateurs n’ont rien à saisir. Ils servent ici à tester ou à remplacer ces valeurs sur cet appareil. Voir docs/editeur.md.
+          These settings are normally built into the app by the publisher (.env file at build time, or docker-compose): users have nothing to enter. Here they are used to test or override these values on this device. See docs/publisher.md.
         </div>
       </Sheet>
     </Page>

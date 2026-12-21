@@ -8,8 +8,8 @@ const GRADS = [
 ]
 const hash = (s) => [...(s || '?')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)
 
-// Couverture toujours présente : image vérifiée (cache compressé), sinon couverture générée avec le titre.
-// L'image n'est chargée que lorsqu'elle arrive à l'écran ; une erreur réseau passagère est réessayée.
+// A cover is always shown: verified image (compressed cache), otherwise a cover generated from the title.
+// The image only loads when it reaches the screen; a temporary network error is retried.
 export default function Cover({ book, badge, badgeLeft, badgeOk, eager }) {
   const ref = useRef(null)
   const [visible, setVisible] = useState(!!eager)
@@ -36,7 +36,7 @@ export default function Cover({ book, badge, badgeLeft, badgeOk, eager }) {
             const s = await getCover(url)
             if (!alive) return
             if (s) { setSrc(s); setState('ok'); return }
-            break // introuvable : candidat suivant
+            break // not found: next candidate
           } catch {
             await new Promise((r) => setTimeout(r, 800 * (attempt + 1)))
             if (!alive) return
@@ -58,7 +58,7 @@ export default function Cover({ book, badge, badgeLeft, badgeOk, eager }) {
         <div className="cover-loading" />
       ) : (
         <div className="cover-ph" style={{ background: `linear-gradient(160deg, ${a}, ${b})` }}>
-          <div className="t">{book.title || 'Sans titre'}</div>
+          <div className="t">{book.title || 'Untitled'}</div>
           <div className="a">{(book.authors || [])[0] || ''}</div>
         </div>
       )}
@@ -72,7 +72,7 @@ export function BookTile({ book, onClick, badge, badgeLeft, badgeOk }) {
   return (
     <div className="book" onClick={onClick} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onClick?.()}>
       <Cover book={book} badge={badge} badgeLeft={badgeLeft} badgeOk={badgeOk} />
-      <div className="book-title">{book.title || 'Sans titre'}</div>
+      <div className="book-title">{book.title || 'Untitled'}</div>
       <div className="book-author">{(book.authors || []).join(', ')}</div>
     </div>
   )

@@ -6,7 +6,7 @@ import { pushBackHandler } from '../platform'
 import { useUnreadCount } from '../notifications'
 import { cfg } from '../config'
 
-// Page One UI : grande zone de titre, puis barre compacte qui apparaît au défilement.
+// One UI page: large title area, then a compact bar that appears when scrolling.
 export function Page({ title, sub, onTitleClick, back, actions, children, heroExtra }) {
   const ref = useRef(null)
   const [collapsed, setCollapsed] = useState(false)
@@ -18,12 +18,12 @@ export function Page({ title, sub, onTitleClick, back, actions, children, heroEx
     io.observe(el)
     return () => io.disconnect()
   }, [])
-  useEffect(() => { document.title = title ? `${title} · Bibliothèque` : 'Bibliothèque' }, [title])
+  useEffect(() => { document.title = title ? `${title} · BookCraft` : 'BookCraft' }, [title])
   return (
     <div className="page">
       <div className={`toolbar${collapsed ? ' collapsed' : ''}`}>
         {back && (
-          <button className="icon-btn" aria-label="Retour" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate(back === true ? '/' : back))}>
+          <button className="icon-btn" aria-label="Back" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate(back === true ? '/' : back))}>
             <Icon name="back" />
           </button>
         )}
@@ -87,12 +87,12 @@ export function Sheet({ open, onClose, title, children, actions }) {
     if (!open) return
     const h = (e) => e.key === 'Escape' && closeRef.current?.()
     window.addEventListener('keydown', h)
-    // Bouton retour Android : ferme la feuille au lieu de quitter l'écran.
+    // Android back button: closes the sheet instead of leaving the screen.
     const pop = pushBackHandler(() => closeRef.current?.())
     return () => { window.removeEventListener('keydown', h); pop() }
   }, [open])
   if (!open) return null
-  // Rendue à la racine du document : jamais imbriquée dans un bouton ou un champ fichier.
+  // Rendered at the document root: never nested inside a button or a file input.
   return createPortal(
     <div className="scrim" onClick={(e) => { e.stopPropagation(); onClose?.() }}>
       <div className="sheet" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
@@ -123,7 +123,7 @@ export function Field({ label, value, onChange, type = 'text', placeholder, mult
   )
 }
 
-// Notifications brèves
+// Short notifications
 const ToastCtx = createContext(() => {})
 export function ToastProvider({ children }) {
   const [msg, setMsg] = useState(null)
@@ -134,7 +134,7 @@ export function ToastProvider({ children }) {
     timer.current = setTimeout(() => setMsg(null), 3200)
   }
   useEffect(() => {
-    // Nouvelle notification interne : bandeau bref.
+    // New internal notification: short banner.
     const h = (e) => show(`🔔 ${e.detail.title}`)
     window.addEventListener('notification', h)
     return () => window.removeEventListener('notification', h)
@@ -166,7 +166,7 @@ export function Stars({ value = 0, onChange, size = 22 }) {
   return (
     <div className="stars">
       {[1, 2, 3, 4, 5].map((i) => (
-        <button key={i} type="button" className={`star${i <= value ? ' on' : ''}`} aria-label={`${i} étoile${i > 1 ? 's' : ''}`} onClick={() => onChange?.(i === value ? 0 : i)} disabled={!onChange}>
+        <button key={i} type="button" className={`star${i <= value ? ' on' : ''}`} aria-label={`${i} star${i > 1 ? 's' : ''}`} onClick={() => onChange?.(i === value ? 0 : i)} disabled={!onChange}>
           <Icon name="star" size={size} />
         </button>
       ))}
@@ -175,27 +175,27 @@ export function Stars({ value = 0, onChange, size = 22 }) {
 }
 
 export function timeAgo(t) {
-  if (!t) return 'jamais'
+  if (!t) return 'never'
   const s = Math.round((Date.now() - t) / 1000)
-  if (s < 60) return "à l'instant"
-  if (s < 3600) return `il y a ${Math.round(s / 60)} min`
-  if (s < 86400) return `il y a ${Math.round(s / 3600)} h`
-  return new Date(t).toLocaleDateString('fr-FR')
+  if (s < 60) return "just now"
+  if (s < 3600) return `${Math.round(s / 60)} min ago`
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`
+  return new Date(t).toLocaleDateString()
 }
 
-// Cloche des notifications internes, avec le nombre de non lues.
+// Bell for internal notifications, with the unread count.
 export function Bell() {
   const navigate = useNavigate()
   const n = useUnreadCount()
   return (
-    <button className="icon-btn bell" aria-label={`Notifications${n ? ` (${n} non lues)` : ''}`} onClick={() => navigate('/notifications')}>
+    <button className="icon-btn bell" aria-label={`Notifications${n ? ` (${n} unread)` : ''}`} onClick={() => navigate('/notifications')}>
       <Icon name="bell" />
       {n > 0 && <span className="count">{n > 9 ? '9+' : n}</span>}
     </button>
   )
 }
 
-// Bouton (i) : ouvre une aide courte, avec lien vers la documentation complète si elle est publiée.
+// (i) button: opens a short help, with a link to the full documentation when it is published.
 export function InfoButton({ title, children, doc }) {
   const [open, setOpen] = useState(false)
   const base = cfg('docsUrl')
@@ -203,7 +203,7 @@ export function InfoButton({ title, children, doc }) {
     <>
       <button type="button" className="info-btn" aria-label={`Aide : ${title}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(true) }}><Icon name="info" size={20} /></button>
       <Sheet open={open} onClose={() => setOpen(false)} title={title}
-        actions={<>{base && doc && <a className="btn text" href={`${base.replace(/\/$/, '')}/${doc}`} target="_blank" rel="noreferrer">Documentation complète</a>}<button className="btn text" onClick={() => setOpen(false)}>Fermer</button></>}>
+        actions={<>{base && doc && <a className="btn text" href={`${base.replace(/\/$/, '')}/${doc}`} target="_blank" rel="noreferrer">Full documentation</a>}<button className="btn text" onClick={() => setOpen(false)}>Close</button></>}>
         <div className="doc">{children}</div>
       </Sheet>
     </>

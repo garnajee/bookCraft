@@ -1,7 +1,7 @@
-// Notifications internes à l'application :
-//  - évènements locaux (synchro, partage, import) ;
-//  - messages envoyés par l'auteur (flux JSON signé, publié avec scripts/notify.mjs) ;
-//  - nouvelle version détectée automatiquement sur GitHub (dernière release, sinon dernier tag).
+// In-app notifications:
+//  - local events (sync, sharing, import);
+//  - messages sent by the author (signed JSON feed, published with scripts/notify.mjs);
+//  - new version detected automatically on GitHub (latest release, otherwise latest tag).
 import { db, uid, now, useLive } from './db'
 import { cfg, APP_VERSION } from './config'
 
@@ -25,8 +25,8 @@ export function newer(a, b) {
   return false
 }
 
-// ---------- Vérification de signature (ECDSA P-256 / SHA-256) ----------
-// Texte signé : mêmes champs et même ordre que dans scripts/notify.mjs.
+// ---------- Signature check (ECDSA P-256 / SHA-256) ----------
+// Signed text: same fields and same order as in scripts/notify.mjs.
 export const signedText = (it) => [it.id, it.date, it.title, it.body, it.link, it.minVersion, it.maxVersion].map((x) => x || '').join('\n')
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 let keyP
@@ -38,13 +38,13 @@ function publicKey() {
 }
 async function isAuthentic(text, sig) {
   const key = publicKey()
-  if (!cfg('notifyPublicKey')) return true // pas de clé publique configurée : flux local de confiance
+  if (!cfg('notifyPublicKey')) return true // no public key configured: trusted local feed
   if (!key || !sig) return false
   try { return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await key, b64(sig), new TextEncoder().encode(text)) } catch { return false }
 }
 
-// ---------- Messages de l'auteur ----------
-// Sources des messages : le fichier du site et celui du dépôt GitHub (seul à jour dans l'app Android).
+// ---------- Messages from the author ----------
+// Message sources: the site’s file and the GitHub repository’s file (the only up-to-date one in the Android app).
 export function feedUrls() {
   const u = cfg('notificationsUrl')
   const repo = cfg('githubRepo')
@@ -64,19 +64,19 @@ export async function checkFeed() {
         if (it.minVersion && newer(it.minVersion, APP_VERSION)) continue
         if (it.maxVersion && newer(APP_VERSION, it.maxVersion)) continue
         if (await db.notifications.get(`feed:${it.id}`)) continue
-        if (!(await isAuthentic(signedText(it), it.sig))) { console.warn('Notification non signée ignorée', it.id); continue }
+        if (!(await isAuthentic(signedText(it), it.sig))) { console.warn('Unsigned notification ignored', it.id); continue }
         await notify({ id: `feed:${it.id}`, title: it.title, body: it.body, link: it.link, kind: 'news' })
       }
-    } catch { /* source indisponible : réessai plus tard */ }
+    } catch { /* source unavailable: retry later */ }
   }
 }
 
-// ---------- Nouvelle version sur GitHub ----------
+// ---------- New version on GitHub ----------
 export async function checkGithubRelease() {
   const repo = cfg('githubRepo')
   if (!repo || !navigator.onLine) return
   const last = Number(localStorage.getItem('biblio.gh.lastCheck') || 0)
-  if (Date.now() - last < 3 * 3600e3) return // limite de l'API GitHub sans compte : on reste très en dessous
+  if (Date.now() - last < 3 * 3600e3) return // GitHub API limit without an account: we stay well below it
   localStorage.setItem('biblio.gh.lastCheck', String(Date.now()))
   try {
     let version, link, apk
@@ -96,12 +96,12 @@ export async function checkGithubRelease() {
     if (version && newer(version, APP_VERSION)) {
       const v = version.replace(/^v/i, '')
       await notify({
-        id: `update:${v}`, kind: 'update', title: `Nouvelle version ${v} disponible`,
-        body: `Vous utilisez la version ${APP_VERSION}.${apk ? ' L’APK Android est joint à la publication.' : ''}`,
+        id: `update:${v}`, kind: 'update', title: `New version ${v} available`,
+        body: `You are using version ${APP_VERSION}.${apk ? ' The Android APK is attached to the release.' : ''}`,
         link: link || '',
       })
     }
-  } catch { /* GitHub injoignable : réessai plus tard */ }
+  } catch { /* GitHub unreachable: retry later */ }
 }
 
 export async function checkAll() {

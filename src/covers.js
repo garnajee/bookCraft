@@ -1,6 +1,6 @@
-// Cache des couvertures : chaque image est vérifiée (pas d'erreur 404 ni d'image vide), réduite,
-// recompressée (AVIF si le navigateur sait l'encoder, sinon WebP, sinon JPEG) et gardée dans une
-// réserve de taille limitée : les images les moins récemment vues sont effacées en premier.
+// Cover cache: every image is verified (no 404 error, no empty image), reduced,
+// recompressed (AVIF if the browser can encode it, otherwise WebP, otherwise JPEG) and kept in a
+// size-limited store: the least recently seen images are deleted first.
 import { db } from './db'
 import { cfg, getSettings } from './config'
 import { isNative, nativeGetBlob } from './platform'
@@ -9,7 +9,7 @@ const MAX_W = 300
 const MISS_TTL = 7 * 24 * 3600 * 1000
 export const cacheLimitBytes = () => (Number(getSettings().coverCacheMB) || 40) * 1024 * 1024
 
-const objectUrls = new Map() // url d'origine -> blob: URL (mémoire)
+const objectUrls = new Map() // original url -> blob: URL (memory)
 const inflight = new Map()
 
 let typeP
@@ -27,7 +27,7 @@ function encodeType() {
 }
 export const coverFormat = () => encodeType().then((t) => t.split('/')[1].toUpperCase())
 
-// Hôtes sans CORS (Google Books) : relais du serveur Docker si présent.
+// Hosts without CORS (Google Books): Docker server relay if present.
 function proxied(url) {
   const proxy = cfg('imgProxy')
   if (!proxy) return null
@@ -53,7 +53,7 @@ async function download(url) {
       if (r.status === 404) throw new Missing()
       if (r.ok) return r.blob()
     }
-    return null // CORS : on ne peut que vérifier l'image directement
+    return null // CORS: we can only check the image directly
   }
 }
 
@@ -62,12 +62,12 @@ function loadImage(src) {
     const i = new Image()
     i.referrerPolicy = 'no-referrer'
     i.onload = () => res(i)
-    i.onerror = () => rej(new Error('image illisible'))
+    i.onerror = () => rej(new Error('unreadable image'))
     i.src = src
   })
 }
 
-// Une couverture « vide » (image d'1 pixel, logo « pas d'image ») est refusée.
+// An “empty” cover (1-pixel image, “no image” logo) is rejected.
 const tooSmall = (w, h) => w < 40 || h < 50
 
 export async function compressImage(blob, maxW = MAX_W) {
@@ -94,7 +94,7 @@ async function evict() {
     if (total <= limit * 0.9) break
     if (c.blob) { total -= c.size; drop.push(c.key) }
   }
-  // Les entrées « introuvable » expirées sont aussi purgées.
+  // Expired “not found” entries are purged too.
   for (const c of all) if (c.missing && Date.now() - c.lastUsed > MISS_TTL) drop.push(c.key)
   if (drop.length) {
     await db.covers.bulkDelete(drop)
@@ -102,7 +102,7 @@ async function evict() {
   }
 }
 
-// Renvoie une adresse affichable vérifiée, ou null si l'image n'existe pas.
+// Returns a verified displayable address, or null if the image does not exist.
 export function getCover(url) {
   if (!url) return Promise.resolve(null)
   if (url.startsWith('data:') || url.startsWith('blob:')) return Promise.resolve(url)
@@ -121,7 +121,7 @@ export function getCover(url) {
     try {
       const blob = await download(url)
       if (!blob) {
-        // Pas de CORS ni de relais : on vérifie seulement que l'image s'affiche.
+        // No CORS and no relay: we only check that the image displays.
         const img = await loadImage(url)
         if (tooSmall(img.naturalWidth, img.naturalHeight)) throw new Missing()
         await db.covers.put({ key: url, direct: true, size: 0, lastUsed: Date.now() })
@@ -134,18 +134,18 @@ export function getCover(url) {
       objectUrls.set(url, o)
       return o
     } catch (e) {
-      if (e instanceof Missing || /illisible/.test(e.message)) {
+      if (e instanceof Missing || /unreadable/.test(e.message)) {
         await db.covers.put({ key: url, missing: true, size: 0, lastUsed: Date.now() })
         return null
       }
-      throw e // erreur réseau passagère : l'appelant réessaie
+      throw e // temporary network error: the caller retries
     }
   })().finally(() => inflight.delete(url))
   inflight.set(url, p)
   return p
 }
 
-// Vérifie une adresse d'image (utilisé pour valider les métadonnées).
+// Checks an image address (used to validate metadata).
 export async function verifyCover(url) {
   try { return !!(await getCover(url)) } catch { return false }
 }

@@ -1,5 +1,5 @@
-// Service worker minimal : installation de l'app et fonctionnement hors ligne de l'interface.
-// Les couvertures ont leur propre cache limité (dans l'app) : elles ne sont pas mises en cache ici.
+// Minimal service worker: app install and offline use of the interface.
+// Covers have their own size-limited cache (in the app): they are not cached here.
 const CACHE = 'biblio-v2'
 self.addEventListener('install', () => { self.skipWaiting() })
 self.addEventListener('activate', (e) => {

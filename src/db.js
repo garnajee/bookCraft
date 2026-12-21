@@ -20,7 +20,7 @@ export const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2))
 export const now = () => Date.now()
 
-// Champs communs du livre. Lu / note / dates de lecture sont personnels : voir userData.
+// Shared book fields. Read / rating / reading dates are personal: see userData.
 export const EMPTY_BOOK = {
   title: '', subtitle: '', authors: [], series: '', seriesNumber: '', isbn: '', publisher: '',
   publishedDate: '', pages: '', format: '', genre: '', language: '', location: '', price: '',
@@ -39,8 +39,8 @@ export function useLive(fn, deps = [], initial) {
   return value
 }
 
-// --- Données personnelles par utilisateur (lu, note, dates) ---
-// Chacun voit celles des autres, mais ne peut modifier que les siennes.
+// --- Personal data per user (read, rating, dates) ---
+// Everyone sees the others’ data but can only change their own.
 export function myData(b, userId = me()) {
   const u = b?.userData?.[userId]
   return { read: !!u?.read, rating: u?.rating || 0, readStart: u?.readStart || '', readEnd: u?.readEnd || '' }
@@ -52,7 +52,7 @@ export function averageRating(b) {
   const r = Object.values(b?.userData || {}).map((u) => u.rating).filter((x) => x > 0)
   return r.length ? { avg: r.reduce((a, c) => a + c, 0) / r.length, count: r.length } : null
 }
-// Déplace les anciens champs lu/note (import, ancienne version) vers les données de l'utilisateur.
+// Moves the old read/rating fields (import, previous version) into the user’s data.
 function personalize(b) {
   const has = PERSONAL.some((k) => b[k])
   const out = { ...b }
@@ -69,7 +69,7 @@ export async function setMyData(book, patch) {
   touched(book.libraryId)
 }
 
-// --- Bibliothèques ---
+// --- Libraries ---
 export function memberEntry(role = 'owner') {
   const p = getProfile()
   return { pseudo: p.pseudo || '', role, updatedAt: p.updatedAt || now() }
@@ -78,11 +78,11 @@ export async function ensureDefaultLibrary() {
   const count = await db.libraries.count()
   if (count === 0) {
     await db.libraries.put({
-      id: uid(), name: 'Ma bibliothèque', role: 'owner', color: '#3e7bfa', members: { [me()]: memberEntry('owner') },
-      shelves: ['À lire', 'Favoris'], followers: [], sync: null, createdAt: now(), updatedAt: now(),
+      id: uid(), name: 'My library', role: 'owner', color: '#3e7bfa', members: { [me()]: memberEntry('owner') },
+      shelves: ['To read', 'Favourites'], followers: [], sync: null, createdAt: now(), updatedAt: now(),
     })
   }
-  // Migration unique : lu/note passent dans les données personnelles.
+  // One-time migration: read/rating move into personal data.
   if (!localStorage.getItem('biblio.migr.userdata')) {
     const all = await db.books.toArray()
     const changed = all.filter((b) => PERSONAL.some((k) => k in b)).map(personalize)
@@ -124,7 +124,7 @@ export function useCurrentLibrary() {
   return { lib, libs }
 }
 
-// --- Livres ---
+// --- Books ---
 export async function saveBook(book) {
   const b = personalize({ ...EMPTY_BOOK, ...book, id: book.id || uid(), updatedAt: now(), deleted: false })
   if (!b.addedAt) b.addedAt = now()
@@ -142,7 +142,7 @@ export async function addBooks(libraryId, list) {
 export async function deleteBook(id) {
   const b = await db.books.get(id)
   if (!b) return
-  // Pierre tombale : conservée pour que la suppression se propage à la synchro.
+  // Tombstone: kept so the deletion propagates through sync.
   await db.books.put({ id: b.id, libraryId: b.libraryId, deleted: true, updatedAt: now(), title: b.title })
   await db.files.delete(id)
   touched(b.libraryId)
@@ -150,7 +150,7 @@ export async function deleteBook(id) {
 export const liveBooks = (libraryId) =>
   db.books.where('libraryId').equals(libraryId || '').filter((b) => !b.deleted).toArray()
 
-// Signale une modification : la synchro automatique écoute cet évènement.
+// Signals a change: automatic sync listens for this event.
 export function touched(libraryId) {
   window.dispatchEvent(new CustomEvent('library-changed', { detail: libraryId }))
 }

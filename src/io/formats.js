@@ -1,9 +1,9 @@
-// Import / export : CSV, Excel/ODS, Calibre, Book Catalogue, liste d'ISBN, JSON, SQLite, ebooks.
+// Import / export: CSV, Excel/ODS, Calibre, Book Catalogue, ISBN list, JSON, SQLite, ebooks.
 import Papa from 'papaparse'
 import { cleanIsbn, to13, isValidIsbn } from '../isbn'
 import { EMPTY_BOOK, uid } from '../db'
 
-// ---------- Lecture : correspondance souple des colonnes ----------
+// ---------- Reading: flexible column matching ----------
 const ALIASES = {
   id: ['book_uuid', 'uuid', 'id'],
   title: ['title', 'titre', 'book title', 'nom'],
@@ -52,7 +52,7 @@ const truthy = (v) => /^(1|true|yes|oui|vrai|x|read|lu)$/i.test(String(v).trim()
 function splitAuthors(v) {
   const s = String(v || '').trim()
   if (!s) return []
-  // Book Catalogue : "Nom, Prénom|Nom2, Prénom2" ; Calibre : "A & B" ; autres : "A; B"
+  // Book Catalogue: "Last, First|Last2, First2"; Calibre: "A & B"; others: "A; B"
   const parts = s.includes('|') ? s.split('|') : s.includes(' & ') ? s.split(' & ') : s.split(/;/)
   return parts.map((a) => {
     const t = a.trim()
@@ -93,7 +93,7 @@ export function rowToBook(row, map) {
   b.description = String(g('description') ?? '').replace(/<[^>]+>/g, '')
   b.notes = String(g('notes') ?? '')
   let r = parseFloat(String(g('rating') ?? '0').replace(',', '.')) || 0
-  if (r > 5) r = r / 2 // Calibre note sur 10
+  if (r > 5) r = r / 2 // Calibre rating out of 10
   b.rating = Math.round(r)
   const rd = g('read')
   b.read = rd === undefined ? false : truthy(rd) || norm(rd) === 'read'
@@ -115,7 +115,7 @@ export function rowToBook(row, map) {
 export function rowsToBooks(rows) {
   if (!rows.length) return []
   const map = headerMap(Object.keys(rows[0]))
-  if (!map.title && !map.isbn) throw new Error('Colonnes "titre" ou "isbn" introuvables dans le fichier.')
+  if (!map.title && !map.isbn) throw new Error('Columns "title" or "isbn" not found in the file.')
   return rows.map((r) => rowToBook(r, map)).filter((b) => b.title || b.isbn)
 }
 
@@ -137,11 +137,11 @@ export async function readJson(file) {
   if (Array.isArray(j)) return { books: rowsOrBooks(j) }
   if (j.app === 'bibliotheque' && j.libraries) return { backup: j }
   if (j.books) return { books: rowsOrBooks(j.books) }
-  throw new Error('JSON non reconnu')
+  throw new Error('JSON not recognised')
 }
 const rowsOrBooks = (arr) => (arr[0] && 'authors' in arr[0] && Array.isArray(arr[0].authors) ? arr.filter((b) => !b.deleted).map((b) => ({ ...EMPTY_BOOK, ...b })) : rowsToBooks(arr))
 
-// ---------- SQLite : base Calibre (metadata.db) ou base exportée par l'app ----------
+// ---------- SQLite: Calibre database (metadata.db) or database exported by the app ----------
 async function sqlite() {
   const initSqlJs = (await import('sql.js')).default
   const wasmUrl = (await import('sql.js/dist/sql-wasm.wasm?url')).default
@@ -173,12 +173,12 @@ export async function readSqlite(file) {
     books = rowsToBooks(books).map((b) => ({ ...b, id: undefined }))
   } else if (tables.includes('books')) {
     books = rowsToBooks(all('SELECT * FROM books'))
-  } else throw new Error('Base SQLite non reconnue (ni Calibre, ni Bibliothèque).')
+  } else throw new Error('SQLite database not recognised (neither Calibre nor BookCraft).')
   d.close()
   return books
 }
 
-// ---------- EPUB : métadonnées et couverture ----------
+// ---------- EPUB: metadata and cover ----------
 export async function readEbook(file) {
   const name = file.name.replace(/\.[^.]+$/, '')
   const base = { ...EMPTY_BOOK, title: name.replace(/[_]+/g, ' '), hasEbook: true, ebookName: file.name, format: 'Ebook' }
@@ -215,14 +215,14 @@ export async function readEbook(file) {
   }
 }
 
-// Réduit une image en miniature compressée (AVIF/WebP/JPEG) en data URL, pour la stocker et la synchroniser.
+// Shrinks an image into a compressed thumbnail (AVIF/WebP/JPEG) data URL, to store and sync it.
 export async function shrinkImage(blob, max = 300) {
   const { compressImage } = await import('../covers')
   const small = await compressImage(blob, max)
   return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(small) })
 }
 
-// ---------- Écriture ----------
+// ---------- Writing ----------
 const COLS = [
   ['id', 'id'], ['title', 'title'], ['subtitle', 'subtitle'], ['authors', 'authors'], ['series', 'series'], ['seriesNumber', 'series_number'],
   ['isbn', 'isbn'], ['publisher', 'publisher'], ['publishedDate', 'published_date'], ['pages', 'pages'], ['format', 'format'],
@@ -242,7 +242,7 @@ export function booksToRows(books) {
   })))
 }
 
-// Format d'export du Book Catalogue d'origine (colonnes estimées d'après son export CSV public).
+// Export format of the original Book Catalogue (columns estimated from its public CSV export).
 export function booksToBookCatalogue(books) {
   return books.map((b, i) => ({
     _id: i + 1,
@@ -280,7 +280,7 @@ export const toCsv = (rows) => '﻿' + Papa.unparse(rows)
 export async function toSheet(rows, bookType = 'xlsx') {
   const XLSX = await import('xlsx')
   const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Livres')
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Books')
   const out = XLSX.write(wb, { bookType, type: 'array' })
   return new Blob([out], { type: bookType === 'ods' ? 'application/vnd.oasis.opendocument.spreadsheet' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
 }
