@@ -26,7 +26,8 @@ Restrict the key to your site’s address in the Google Cloud console (“Websit
 
 ```sh
 cp .env.example .env    # then fill in the values
-docker compose up -d --build
+docker compose pull     # ready-made image ghcr.io/garnajee/bookcraft (or: docker compose up -d --build)
+docker compose up -d
 ```
 
 The site is then at http://localhost:8080. Variables (`.env` file):
@@ -69,6 +70,11 @@ and put the same ID in `app/.env` (`VITE_GOOGLE_NATIVE_CLIENT_ID`). IDs are buil
 3. The owner sends the invitation code; the follower pastes it in Settings › Join a shared library.
 
 Changes are merged book by book (the most recent wins); read status and ratings are merged per member.
+
+## Releases
+
+Pushing a `v1.2.3` tag builds the signed APK (attached to a GitHub release) and the Docker image
+`ghcr.io/garnajee/bookcraft:1.2.3` automatically. See [docs/releases.md](docs/releases.md).
 
 ## Notifications
 

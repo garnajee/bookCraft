@@ -1,5 +1,11 @@
 apply plugin: 'com.android.application'
 
+// 1.2.3 -> 10203 (always increasing with the version number)
+static int versionCodeFrom(String v) {
+    def p = (v ?: '0.0.0').replaceAll(/^v/, '').tokenize('.-+').collect { it.isInteger() ? it.toInteger() : 0 } + [0, 0, 0]
+    return Math.max(1, p[0] * 10000 + p[1] * 100 + p[2])
+}
+
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
@@ -13,8 +19,10 @@ android {
     defaultConfig {
         applicationId "fr.garnajee.bibliotheque"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 2
-        versionName "1.1.0"
+        // Version: set by the CI from the git tag (VERSION_NAME / VERSION_CODE), otherwise package.json.
+        def pkgVersion = new groovy.json.JsonSlurper().parse(file("../../package.json")).version
+        versionName System.getenv("VERSION_NAME") ?: pkgVersion
+        versionCode((System.getenv("VERSION_CODE") ?: versionCodeFrom(System.getenv("VERSION_NAME") ?: pkgVersion).toString()) as int)
         // Google Drive: reversed native client ID scheme (GOOGLE_NATIVE_CLIENT_ID environment variable).
         def googleId = (System.getenv("GOOGLE_NATIVE_CLIENT_ID") ?: "non-configure").replace(".apps.googleusercontent.com", "")
         manifestPlaceholders = [googleAuthScheme: "com.googleusercontent.apps." + googleId]
@@ -25,8 +33,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Release signing from environment variables (GitHub secrets in the CI). Without them, only debug builds are signed.
+    signingConfigs {
+        release {
+            def ks = System.getenv("ANDROID_KEYSTORE_FILE")
+            if (ks && file(ks).exists()) {
+                storeFile file(ks)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (System.getenv("ANDROID_KEYSTORE_FILE")) signingConfig signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

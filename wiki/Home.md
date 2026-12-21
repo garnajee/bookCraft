@@ -14,8 +14,9 @@ covers, trending books, import/export, free sync to your own cloud and shared li
 - [[Built-in cloud sign-in (OneDrive, Google Drive, Dropbox)|Publisher-cloud-sign-in]]
 - [[Register the app with Google|Register-the-app-with-Google]]
 - [[Notifications]]: send a signed message, automatic new-version notice
+- [[Releases]]: automatic Android APK and Docker image (GitHub Actions)
 
 ## Install
 - Website: `npm install && npm run build`, then serve `dist/` (e.g. `npx serve -s dist`)
-- Docker: `cp .env.example .env`, fill it in, then `docker compose up -d --build` → http://localhost:8080
-- Android: `npm run android:apk` (Android Studio required), APK in `android/app/build/outputs/apk/debug/`
+- Docker: `cp .env.example .env`, fill it in, then `docker compose pull && docker compose up -d` → http://localhost:8080 (image `ghcr.io/garnajee/bookcraft`)
+- Android: download the APK from the [releases](https://github.com/garnajee/bookCraft/releases), or build it with `npm run android:apk` (Android Studio required)

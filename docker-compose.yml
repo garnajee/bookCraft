@@ -1,9 +1,10 @@
 services:
-  bibliotheque:
+  bookcraft:
+    # Ready-made image built by GitHub Actions (amd64 + arm64). To build locally instead: docker compose up -d --build
+    image: ghcr.io/garnajee/bookcraft:latest
     build:
       context: .
-    image: bibliotheque:latest
-    container_name: bibliotheque
+    container_name: bookcraft
     restart: unless-stopped
     ports:
       - "8080:80"
