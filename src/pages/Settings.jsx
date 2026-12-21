@@ -4,7 +4,8 @@ import { Page, Card, Row, Label, Sheet, Field, Switch, Bell, timeAgo, useToast }
 import { useProfile, setProfile, displayName, profileCode, readProfileCode, getProfile } from '../profile'
 import { cacheStats, clearCoverCache, trimCoverCache, coverFormat } from '../covers'
 import { getBorrowers, saveBorrowers } from '../components/LoanSheet'
-import { useUnreadCount } from '../notifications'
+import { useUnreadCount, checkGithubRelease } from '../notifications'
+import UpdateBanner, { useUpdate, openUpdate } from '../components/UpdateBanner'
 import { feedback } from '../platform'
 import { APP_VERSION } from '../config'
 import Icon from '../components/Icon'
@@ -121,6 +122,8 @@ export default function Settings() {
   const [borrowers, setBorrowers] = useState(getBorrowers())
   const [newPerson, setNewPerson] = useState('')
   const unread = useUnreadCount()
+  const update = useUpdate()
+  const [checking, setChecking] = useState(false)
   useEffect(() => { cacheStats().then(setStats); coverFormat().then(setFmt) }, [])
 
   // The nickname is shared with library members (synced automatically afterwards).
@@ -193,6 +196,7 @@ export default function Settings() {
 
   return (
     <Page title="Settings" actions={<Bell />}>
+      <UpdateBanner />
       <Label>My profile</Label>
       <Card>
         <Row icon="user" color="#3e7bfa" title={profile.pseudo ? displayName(profile.pseudo, profile.id) : 'Choose a nickname'}
@@ -271,7 +275,15 @@ export default function Settings() {
       <Label>Advanced</Label>
       <Card>
         <Row icon="key" color="#4f4f4f" title="Developer options" sub="For the app publisher only: built-in IDs, GitHub repository, notifications" chevron onClick={openKeys} />
-        <Row icon="info" color="#8e8e93" title="About" sub={`BookCraft ${APP_VERSION} · book catalogue with cloud sync`} />
+        <Row icon="download" color="#24a148" title={update ? `Update to ${update.version}` : 'Check for updates'}
+          sub={checking ? 'Checking GitHub…' : update ? `You have ${APP_VERSION} · tap to ${update.apk ? 'download' : 'view'} it` : `Version ${APP_VERSION} · new versions are also announced automatically`}
+          onClick={async () => {
+            if (update) return openUpdate(update)
+            setChecking(true)
+            try { const u = await checkGithubRelease({ force: true }); toast(u ? `Version ${u.version} is available` : 'You have the latest version') } catch (e) { toast(e.message) }
+            setChecking(false)
+          }} />
+        <Row icon="info" color="#8e8e93" title="About" sub={`BookCraft ${APP_VERSION} · book catalogue with cloud sync`} onClick={() => window.open(`https://github.com/${cfg('githubRepo')}`, '_blank', 'noopener')} />
       </Card>
 
       {/* Library details */}

@@ -1,7 +1,7 @@
 # In-app notifications
 
 Notification centre: bell icon (Library, Trending, Settings). A short banner shows when a notification arrives;
-they stay on the device. The app checks when it opens and then every 3 hours.
+they stay on the device. The app checks when it opens and then every hour.
 
 Three sources:
 
@@ -46,9 +46,17 @@ Options: `--link` (external address or app screen: `/`, `/trending`, `/settings`
 
 ## Announcing a new version
 
-Nothing to send: publish a GitHub *release* (or push a `v1.2.0` tag). Apps compare it with their own version
-(`version` in `package.json`) and notify. If an `.apk` file is attached to the release, the notification says so.
-The GitHub API without an account is limited to 60 requests per hour per IP address; the app checks only every 3 hours.
+Nothing to send: publish a GitHub *release* (pushing a `v1.2.0` tag does it automatically, see [releases.md](Releases)).
+The app checks GitHub at startup, every hour and each time it comes back to the foreground, and compares the release with
+its own version (`version` in `package.json`). When a newer version exists:
+
+- a notification “New version X available” appears in the notification centre (with a short banner);
+- an **update banner** is shown at the top of the Library and Settings screens, with **Download** (Android app: opens the
+  APK attached to the release, the system installer takes over) or **View** (website: the release page). It can be hidden
+  until the next version;
+- Settings › **Check for updates** checks immediately.
+
+The GitHub API without an account is limited to 60 requests per hour per IP address; automatic checks stay at one per hour.
 
 ## File format
 

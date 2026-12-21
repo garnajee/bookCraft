@@ -325,3 +325,8 @@ html.native-scan .app { visibility: hidden; }
 .cover img.fade.in { opacity: 1; }
 .grid > .book { animation: tileIn .25s ease both; }
 @keyframes tileIn { from { opacity: 0; transform: translateY(6px); } }
+
+/* GitHub update banner */
+.update-banner { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: var(--radius); padding: 12px 8px 12px 14px; margin: 0 0 14px; box-shadow: 0 0 0 2px var(--accent-soft) inset; }
+.update-banner .row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.update-banner .btn { padding: 9px 16px; flex: none; }

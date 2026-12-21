@@ -7,6 +7,7 @@ import { useCurrentLibrary, useLive, liveBooks, setCurrentLibraryId, createLibra
 import { getSettings, saveSettings } from '../config'
 import { syncLibrary, getSyncStatus } from '../sync/engine'
 import { PROVIDER_INFO } from '../sync/providers'
+import UpdateBanner from '../components/UpdateBanner'
 
 const GROUPS = [
   ['none', 'No grouping'], ['author', 'Author'], ['series', 'Series'], ['genre', 'Genre'],
@@ -163,6 +164,7 @@ export default function Library() {
         <Bell />
       </>}
     >
+      <UpdateBanner />
       {(searchOpen || query) && (
         <div className="search">
           <Icon name="search" />

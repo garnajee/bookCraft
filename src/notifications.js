@@ -72,44 +72,62 @@ export async function checkFeed() {
 }
 
 // ---------- New version on GitHub ----------
-export async function checkGithubRelease() {
-  const repo = cfg('githubRepo')
-  if (!repo || !navigator.onLine) return
-  const last = Number(localStorage.getItem('biblio.gh.lastCheck') || 0)
-  if (Date.now() - last < 3 * 3600e3) return // GitHub API limit without an account: we stay well below it
-  localStorage.setItem('biblio.gh.lastCheck', String(Date.now()))
+// Result of the last check, used by the update banner: { version, url, apk, notes, checkedAt }
+const UPDATE_KEY = 'biblio.update'
+export function getUpdate() {
   try {
-    let version, link, apk
-    const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } })
-    if (r.ok) {
-      const rel = await r.json()
-      version = rel.tag_name
-      link = rel.html_url
-      apk = (rel.assets || []).find((a) => /\.apk$/i.test(a.name))?.browser_download_url
-    } else if (r.status === 404) {
-      const t = await fetch(`https://api.github.com/repos/${repo}/tags?per_page=30`)
-      if (!t.ok) return
-      const tags = (await t.json()).map((x) => x.name).filter((n) => /^v?\d+\.\d+/.test(n))
-      version = tags.sort((a, b) => (newer(a, b) ? -1 : 1))[0]
-      link = version && `https://github.com/${repo}/releases/tag/${version}`
-    }
-    if (version && newer(version, APP_VERSION)) {
-      const v = version.replace(/^v/i, '')
-      await notify({
-        id: `update:${v}`, kind: 'update', title: `New version ${v} available`,
-        body: `You are using version ${APP_VERSION}.${apk ? ' The Android APK is attached to the release.' : ''}`,
-        link: link || '',
-      })
-    }
-  } catch { /* GitHub unreachable: retry later */ }
+    const u = JSON.parse(localStorage.getItem(UPDATE_KEY))
+    return u && newer(u.version, APP_VERSION) ? u : null
+  } catch { return null }
 }
+
+// force: manual check from Settings (ignores the hourly limit). Returns the available update or null.
+export async function checkGithubRelease({ force = false } = {}) {
+  const repo = cfg('githubRepo')
+  if (!repo || !navigator.onLine) return getUpdate()
+  const last = Number(localStorage.getItem('biblio.gh.lastCheck') || 0)
+  if (!force && Date.now() - last < 3600e3) return getUpdate() // GitHub API without an account: 60 requests/h per IP
+  let version, url, apk, notes
+  const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' })
+  if (r.ok) {
+    const rel = await r.json()
+    version = rel.tag_name
+    url = rel.html_url
+    apk = (rel.assets || []).find((a) => /\.apk$/i.test(a.name))?.browser_download_url
+    notes = String(rel.body || '').split('\n').map((l) => l.replace(/^[#*\-\s]+/, '')).filter(Boolean).slice(0, 3).join(' · ')
+  } else if (r.status === 404) {
+    const t = await fetch(`https://api.github.com/repos/${repo}/tags?per_page=30`, { cache: 'no-store' })
+    if (!t.ok) throw new Error(`GitHub: error ${t.status}`)
+    const tags = (await t.json()).map((x) => x.name).filter((n) => /^v?\d+\.\d+/.test(n))
+    version = tags.sort((a, b) => (newer(a, b) ? -1 : 1))[0]
+    url = version && `https://github.com/${repo}/releases/tag/${version}`
+  } else {
+    throw new Error(r.status === 403 ? 'GitHub: too many checks for now, try again later' : `GitHub: error ${r.status}`)
+  }
+  localStorage.setItem('biblio.gh.lastCheck', String(Date.now()))
+  if (!version) return null
+  const v = version.replace(/^v/i, '')
+  const info = { version: v, url: url || '', apk: apk || '', notes: notes || '', checkedAt: Date.now() }
+  localStorage.setItem(UPDATE_KEY, JSON.stringify(info))
+  if (!newer(v, APP_VERSION)) return null
+  window.dispatchEvent(new Event('update-available'))
+  await notify({
+    id: `update:${v}`, kind: 'update', title: `New version ${v} available`,
+    body: `You are using version ${APP_VERSION}.${notes ? ` ${notes}` : ''}`,
+    link: (isNativeApp() && apk) || url || '',
+  })
+  return info
+}
+const isNativeApp = () => !!window.Capacitor?.isNativePlatform?.()
 
 export async function checkAll() {
   await checkFeed()
-  await checkGithubRelease()
+  await checkGithubRelease().catch(() => {})
 }
 
+// At startup, every hour, and whenever the app comes back to the foreground.
 export function startFeed() {
   checkAll()
-  setInterval(checkAll, 3 * 60 * 60 * 1000)
+  setInterval(checkAll, 3600e3)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && checkGithubRelease().catch(() => {}))
 }
