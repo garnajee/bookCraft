@@ -330,3 +330,8 @@ html.native-scan .app { visibility: hidden; }
 .update-banner { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: var(--radius); padding: 12px 8px 12px 14px; margin: 0 0 14px; box-shadow: 0 0 0 2px var(--accent-soft) inset; }
 .update-banner .row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .update-banner .btn { padding: 9px 16px; flex: none; }
+
+/* Pull-to-refresh indicator (Library) */
+.ptr { position: fixed; top: calc(56px + env(safe-area-inset-top)); left: 50%; z-index: 15; width: 40px; height: 40px; border-radius: 50%; background: var(--card); color: var(--accent); box-shadow: 0 2px 10px rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: center; opacity: 0; transform: translate(-50%, -44px); pointer-events: none; will-change: transform; }
+.ptr.busy svg { animation: spin .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .ptr.busy svg { animation-duration: 2s; } }

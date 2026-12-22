@@ -1,7 +1,7 @@
 // Sync: the whole library fits in a compressed (gzip) file in the creator’s cloud.
 // Merged book by book (the most recent record wins); personal data (read, rating…) and the member list
 // are merged user by user, so nobody overwrites anyone else’s.
-import { db, now, EMPTY_BOOK, memberEntry } from '../db'
+import { db, now, EMPTY_BOOK, memberEntry, getCurrentLibraryId, setCurrentLibraryId } from '../db'
 import { me } from '../profile'
 import { getProvider, isConnected } from './providers'
 import { notify } from '../notifications'
@@ -160,6 +160,63 @@ export function startAutoSync() {
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && all(120e3))
   setInterval(() => all(240e3), 5 * 60 * 1000)
   all()
+}
+
+// --- Existing library in the chosen folder (before the first sync) ---
+// Sync files of other libraries found in the folder (never the library's own file, never backups),
+// with what is needed to present them: library name, number of books, save date.
+export async function findExistingLibraries(lib, providerId, folder) {
+  const p = getProvider(providerId)
+  const items = await p.list(folder)
+  if (items.some((i) => !i.isFolder && i.name === syncFileName(lib))) return []
+  const out = []
+  for (const f of items.filter((i) => !i.isFolder && /^bibliotheque-.*\.json(\.gz)?$/i.test(i.name) && !/\.backup-/.test(i.name))) {
+    try {
+      const data = await decodeSyncFile((await p.read(f))?.bytes)
+      const L = data?.library
+      if (data?.app !== 'bibliotheque' || !L?.id || L.id === lib.id || await db.libraries.get(L.id)) continue
+      out.push({ file: f, name: f.name, libName: L.name || '', owner: L.owner || '', id: L.id, books: (data.books || []).filter((b) => !b.deleted).length, savedAt: data.savedAt || 0 })
+    } catch { /* not a readable library file: ignored */ }
+  }
+  return out
+}
+
+// "Use this library": the local library takes the id of the remote one (so the file name, invitation codes and
+// the other devices keep working). Local books are kept and merged into it by the next sync; local shelves are added.
+export async function adoptExistingLibrary(localId, providerId, folder, cand, account = '') {
+  const p = getProvider(providerId)
+  const data = await decodeSyncFile((await p.read(cand.file))?.bytes)
+  const L = data?.library
+  if (data?.app !== 'bibliotheque' || !L?.id) throw new Error(tx("This file is not a library"))
+  if (await db.libraries.get(L.id)) throw new Error(tx("This library is already on this device"))
+  const local = await db.libraries.get(localId)
+  const hasBooks = (await db.books.where('libraryId').equals(localId).count()) > 0
+  const remoteShelves = L.shelves || []
+  const shelves = hasBooks ? [...new Set([...remoteShelves, ...(local.shelves || [])])] : remoteShelves
+  const mine = !L.owner || L.owner === account
+  await db.transaction('rw', db.books, db.libraries, async () => {
+    await db.books.where('libraryId').equals(localId).modify({ libraryId: L.id })
+    await db.libraries.delete(localId)
+    await db.libraries.put({
+      ...local, ...L, id: L.id, role: mine ? 'owner' : 'follower', owner: L.owner || account, followers: L.followers || [], shelves,
+      members: mergeMaps(L.members, local.members),
+      // 0: the remote description wins at the next sync, unless local shelves were added.
+      updatedAt: shelves.length !== remoteShelves.length ? now() : 0,
+      sync: { ...local.sync, provider: providerId, folder, file: cand.file, fileName: cand.name, etag: '', lastSync: 0 },
+    })
+  })
+  if (getCurrentLibraryId() === localId) setCurrentLibraryId(L.id)
+  await syncLibrary(L.id)
+  return L.id
+}
+
+// "Start fresh": the old file is renamed as a backup (default) or deleted.
+export async function retireSyncFile(providerId, cand, { remove = false } = {}) {
+  const p = getProvider(providerId)
+  if (remove) return p.remove(cand.file)
+  const d = new Date(), z = (n) => String(n).padStart(2, '0')
+  const stamp = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}`
+  return p.rename(cand.file, cand.name.replace(/(\.json(\.gz)?)$/i, `.backup-${stamp}$1`))
 }
 
 // --- Invitation code for followers ---

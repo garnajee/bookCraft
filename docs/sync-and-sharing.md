@@ -28,6 +28,16 @@ While the Google consent screen is in “Testing” mode, add every Google accou
 After signing in: official picker (OneDrive, Google Drive) or the built-in browser, which can create folders.
 To share, the library must be in a **dedicated folder** (that folder is what gets shared).
 
+### A library already exists in the folder
+
+Before the first sync, the app looks in the chosen folder for other BookCraft sync files (`bibliotheque-*.json.gz`, or older `.json`; backups are ignored). If it finds one, it asks:
+
+- **Use this library**: the file is adopted for future syncs. This device’s library takes the id of the remote one (so the file name, invitation codes and other devices keep working), and the remote books, members and shelves are imported. Books already on this device are **kept** and merged into it at the next sync (nothing is lost); local shelves are added. You are the owner if the file’s owner is your account, a follower otherwise.
+- **Start fresh**: the existing file is **renamed** as a backup (`bibliotheque-xxxx.backup-YYYYMMDD-HHMM.json.gz`, still readable with “Find a library in my cloud”), then a new sync file is created. “Delete it and start fresh” removes it for good, after a confirmation.
+- **Cancel**: nothing changes.
+
+With several files, tap the one to act on. No question is asked when the folder already contains this library’s own file (existing sync, reconnecting).
+
 ## Merging
 
 - Book record (title, authors, shelves, loan…): the most recent version wins.

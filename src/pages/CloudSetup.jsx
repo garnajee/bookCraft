@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
-import { Page, Card, Row, Label, Empty, timeAgo, useToast } from '../components/Ui'
+import { Page, Card, Row, Label, Empty, Sheet, timeAgo, useToast } from '../components/Ui'
 import Icon from '../components/Icon'
 import FolderPicker from '../components/FolderPicker'
 import { db, useLive, updateLibrary } from '../db'
 import { PROVIDER_INFO, getProvider } from '../sync/providers'
 import { startOAuth, clientIdFor } from '../sync/oauth'
 import { pickOneDriveFolder, pickGoogle } from '../sync/pickers'
-import { syncLibrary, syncFileName } from '../sync/engine'
+import { syncLibrary, syncFileName, findExistingLibraries, adoptExistingLibrary, retireSyncFile } from '../sync/engine'
 import { useAccounts, WebDavSheet } from './Settings'
-import { tx } from '../i18n'
+import { tx, txn } from '../i18n'
 
 export default function CloudSetup() {
   const [params] = useSearchParams()
@@ -21,6 +21,9 @@ export default function CloudSetup() {
   const [provider, setProvider] = useState(params.get('provider') || null)
   const [dav, setDav] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [found, setFound] = useState(null) // { folder, owner, list } : library files already in the chosen folder
+  const [sel, setSel] = useState(0)
+  const [askDelete, setAskDelete] = useState(false)
 
   if (lib === undefined) return null
   if (!lib) return <Page title={tx("Sync")} back="/settings"><Empty title={tx("Library not found")} /></Page>
@@ -32,16 +35,42 @@ export default function CloudSetup() {
     try { await startOAuth(p); setProvider(p) } catch (e) { toast(e.message) }
   }
 
-  const useFolder = async (folder) => {
+  const closeFound = () => { setFound(null); setSel(0); setAskDelete(false) }
+
+  const useFolder = async (folder, owner = '', existing = null) => {
     if (!folder) return
     setBusy(true)
     try {
-      let owner = ''
-      try { const a = await getProvider(provider).account(); owner = a.detail || a.name } catch { /* facultatif */ }
+      if (!existing) {
+        try { const a = await getProvider(provider).account(); owner = a.detail || a.name } catch { /* facultatif */ }
+        // A library file is already there: ask before creating a second one.
+        const list = await findExistingLibraries(lib, provider, folder).catch(() => [])
+        if (list.length) { setFound({ folder, owner, list }); setBusy(false); return }
+      }
       await updateLibrary(lib.id, { owner, sync: { provider, folder, fileName: syncFileName(lib), file: null, etag: '', lastSync: 0 } })
       await syncLibrary(lib.id)
       toast(tx("Sync enabled"))
       setProvider(null)
+    } catch (e) { toast(e.message) }
+    setBusy(false)
+  }
+
+  // "Use this library" / "Start fresh" on the file found in the folder.
+  const resolveFound = async (action) => {
+    const { folder, owner, list } = found
+    const cand = list[sel] || list[0]
+    closeFound()
+    setBusy(true)
+    try {
+      if (action === 'use') {
+        const id = await adoptExistingLibrary(lib.id, provider, folder, cand, owner)
+        toast(tx("“{0}” restored", [cand.libName || cand.name]))
+        setProvider(null)
+        navigate(`/cloud?lib=${id}`, { replace: true })
+      } else {
+        await retireSyncFile(provider, cand, { remove: action === 'delete' })
+        await useFolder(folder, owner, true)
+      }
     } catch (e) { toast(e.message) }
     setBusy(false)
   }
@@ -103,6 +132,30 @@ export default function CloudSetup() {
         </>
       )}
 
+      <Sheet open={!!found} onClose={closeFound} title={askDelete ? tx("Delete the existing file?") : tx("A library already exists here")}
+        actions={<button className="btn text" onClick={askDelete ? () => setAskDelete(false) : closeFound}>{tx("Cancel")}</button>}>
+        {found && (askDelete ? (
+          <>
+            <div className="hint">{tx("“{0}” will be permanently deleted from your cloud. This cannot be undone.", [(found.list[sel] || found.list[0]).name])}</div>
+            <Card><Row icon="close" color="#e5484d" danger title={tx("Delete and start fresh")} onClick={() => resolveFound('delete')} /></Card>
+          </>
+        ) : (
+          <>
+            <div className="hint">{tx("This folder already contains a BookCraft library. Use it, or start from a clean one?")}</div>
+            <Card>
+              {found.list.map((c, i) => (
+                <Row key={c.name} icon={i === sel ? 'check' : 'library'} color={i === sel ? '#24a148' : '#8e8e93'} title={c.libName || c.name}
+                  sub={`${txn(c.books, "{0} book|{0} books")} · ${tx("saved {0}", [timeAgo(c.savedAt)])} · ${c.name}`} onClick={() => setSel(i)} />
+              ))}
+            </Card>
+            <Card>
+              <Row icon="check" color="#24a148" title={tx("Use this library")} sub={tx("Import it and use it for future syncs. Books on this device are kept and merged in.")} onClick={() => resolveFound('use')} />
+              <Row icon="refresh" color="#3e7bfa" title={tx("Start fresh")} sub={tx("The existing file is renamed as a backup, then a new empty library is created.")} onClick={() => resolveFound('backup')} />
+              <Row icon="close" color="#e5484d" danger title={tx("Delete it and start fresh")} onClick={() => setAskDelete(true)} />
+            </Card>
+          </>
+        ))}
+      </Sheet>
       <WebDavSheet open={dav} onClose={() => setDav(false)} onDone={() => setProvider('webdav')} />
       {!s && !provider && <button className="btn text" onClick={() => navigate('/settings')}>{tx("Later")}</button>}
     </Page>

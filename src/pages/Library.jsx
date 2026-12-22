@@ -7,6 +7,7 @@ import { useCurrentLibrary, useLive, liveBooks, setCurrentLibraryId, createLibra
 import { getSettings, saveSettings } from '../config'
 import { syncLibrary, getSyncStatus } from '../sync/engine'
 import { PROVIDER_INFO } from '../sync/providers'
+import PullToRefresh from '../components/PullToRefresh'
 import UpdateBanner from '../components/UpdateBanner'
 import { tx, txn } from '../i18n'
 
@@ -100,6 +101,16 @@ export default function Library() {
     } catch (e) { toast(e.message) }
   }
 
+  // Pull-to-refresh: sync now, even if an automatic sync just ran.
+  const pullSync = async () => {
+    if (!lib.sync) return toast(tx("Set up sync in Settings"))
+    if (navigator.onLine === false) return toast(tx("You are offline, sync will run later"))
+    try {
+      const r = await syncLibrary(lib.id)
+      toast(r?.skipped ? tx("Set up sync in Settings") : tx("Library synced"))
+    } catch (e) { toast(e.message) }
+  }
+
   // Progressive display: the first books right away, the rest while scrolling.
   const [limit, setLimit] = useState(60)
   useEffect(() => setLimit(60), [lib?.id, filter, dq, group, sort])
@@ -166,6 +177,7 @@ export default function Library() {
         <Bell />
       </>}
     >
+      <PullToRefresh onRefresh={pullSync} />
       <UpdateBanner />
       {(searchOpen || query) && (
         <div className="search">

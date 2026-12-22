@@ -1,5 +1,6 @@
 // Cloud providers. Each one exposes the same interface:
 // root(), list(folder), mkdir(folder, name), findFile(folder, name), read(file), write(folder, name, text, {file, etag}),
+// rename(file, newName), remove(file),
 // share(folder, file, who, role), account(), plus resolve(location) for a follower.
 import { accessToken, getToken, setToken } from './oauth'
 import { davFetch } from './davHttp'
@@ -84,6 +85,16 @@ function webdav(creds) {
       if (r.status === 412) throw new Conflict()
       if (!r.ok) throw new Error(tx("Could not write ({0})", [r.status]))
       return { file: { path, name }, etag: r.headers.get('ETag') || '' }
+    },
+    async rename(file, newName) {
+      const path = file.path.split('/').slice(0, -1).concat(newName).join('/')
+      const r = await req(enc(file.path), { method: 'MOVE', headers: { Destination: new URL(enc(path), base).href, Overwrite: 'F' } })
+      if (!r.ok) throw new Error(tx("Could not rename ({0})", [r.status]))
+      return { path, name: newName }
+    },
+    async remove(file) {
+      const r = await req(enc(file.path), { method: 'DELETE' })
+      if (!r.ok && r.status !== 404) throw new Error(tx("Could not delete ({0})", [r.status]))
     },
     // Nextcloud sharing (OCS API): with a user, or an editable public link.
     async share(folder, _file, who, role) {
@@ -184,6 +195,15 @@ function onedrive() {
       const it = await r.json()
       return { file: { ...toRef(it), driveId: it.parentReference?.driveId }, etag: it.eTag }
     },
+    async rename(file, newName) {
+      const r = await call(itemUrl(file), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newName }) })
+      if (!r.ok) throw new Error(tx("Could not rename ({0})", [r.status]))
+      return toRef(await r.json())
+    },
+    async remove(file) {
+      const r = await call(itemUrl(file), { method: 'DELETE' })
+      if (!r.ok && r.status !== 404) throw new Error(tx("Could not delete ({0})", [r.status]))
+    },
     async share(folder, _file, who, role) {
       const r = await call(`${itemUrl(folder)}/invite`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -258,6 +278,16 @@ function gdrive() {
       const j = await r.json()
       return { file: { id: j.id, name: j.name }, etag: j.version }
     },
+    async rename(file, newName) {
+      const r = await call(`${GD}/files/${file.id}?fields=id,name&supportsAllDrives=true`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newName }) })
+      if (!r.ok) throw new Error(tx("Could not rename ({0})", [r.status]))
+      const j = await r.json()
+      return { id: j.id, name: j.name }
+    },
+    async remove(file) {
+      const r = await call(`${GD}/files/${file.id}?supportsAllDrives=true`, { method: 'DELETE' })
+      if (!r.ok && r.status !== 404) throw new Error(tx("Could not delete ({0})", [r.status]))
+    },
     async share(folder, _file, who, role) {
       const r = await call(`${GD}/files/${folder.id}/permissions?sendNotificationEmail=true&fields=id`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -329,6 +359,12 @@ function dropbox() {
       const j = await r.json()
       return { file: { path: j.path_display, name: j.name }, etag: j.rev }
     },
+    async rename(file, newName) {
+      const to = file.path.split('/').slice(0, -1).concat(newName).join('/')
+      const j = await rpc('files/move_v2', { from_path: file.path, to_path: to })
+      return { path: j.metadata.path_display, name: j.metadata.name }
+    },
+    async remove(file) { await rpc('files/delete_v2', { path: file.path }) },
     async share(folder, _file, who, role) {
       let sf
       try {

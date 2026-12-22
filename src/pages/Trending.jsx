@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Page, Sheet, Empty, Row, Bell, useToast } from '../components/Ui'
 import Icon from '../components/Icon'
 import Cover, { BookTile, SkeletonGrid } from '../components/Cover'
-import { lookupIsbn } from '../api/books'
+import { lookupIsbn, gbDown } from '../api/books'
 import { getCached, isFresh, refresh, loadMore, prefetch, MAX_PAGES } from '../trendingStore'
 import { useCurrentLibrary, addBooks, db, useLive } from '../db'
 import { feedback } from '../platform'
@@ -38,6 +38,7 @@ export default function Trending() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [slow, setSlow] = useState(false)
   const online = useOnline()
+  const gbOut = tab !== 'trending' && gbDown()
   const key = tab === 'trending' ? `ol:${period}` : `gb:${tab}:${subject}:${lang}`
   useEffect(() => {
     setSlow(false)
@@ -59,10 +60,10 @@ export default function Trending() {
       show(v)
       if (v.page < 2 && v.more) loadMore(key).then((n) => live && n && show(n)).catch(() => {})
       // The other lists of this tab are prepared quietly.
-      prefetch(tab === 'trending' ? PERIODS.map(([k]) => `ol:${k}`) : SUBJECTS.slice(0, 6).map(([k]) => `gb:${tab}:${k}:${lang}`))
+      prefetch(tab === 'trending' ? PERIODS.map(([k]) => `ol:${k}`) : SUBJECTS.slice(0, 3).map(([k]) => `gb:${tab}:${k}:${lang}`))
     }
     if (isFresh(cached)) after(cached)
-    else if (navigator.onLine) refresh(key).then(after).catch((e) => { if (live && !cached) { setError(e.message); setItems([]) } })
+    else if (navigator.onLine) refresh(key).then(after).catch((e) => { if (live && !cached) { setError(/^HTTP/.test(e.message) ? '' : e.message); setItems([]) } })
     else if (!cached) setItems([])
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -115,10 +116,12 @@ export default function Trending() {
       </div>
 
       {items === null ? (
-        <SkeletonGrid count={12} label={slow ? tx("{0} is slow to respond, still trying…", [tab === 'trending' ? 'Open Library' : 'Google Books']) : tab === 'trending' ? tx("Looking for trending books…") : tx("Searching Google Books…")} />
+        <SkeletonGrid count={12} label={slow ? tx("{0} is slow to respond, still trying…", [tab === 'trending' ? 'Open Library' : 'Google Books']) : tab === 'trending' || gbOut ? tx("Looking for trending books…") : tx("Searching Google Books…")} />
       ) : items.length === 0 ? (
         <Empty icon="trending" title={navigator.onLine ? tx("Nothing to show") : tx("Offline")} text={navigator.onLine ? (error || tx("Try again later.")) : tx("Trending books will show when the connection is back.")} />
       ) : (
+        <>
+        {gbOut && <div className="hint">{tx("Google Books is unavailable (key missing or quota reached): showing Open Library books instead.")}</div>}
         <div className="grid">
           {items.map((b, i) => (
             <BookTile key={b.isbn || b.sourceId || i} book={b} direct onClick={() => setSel(b)}
@@ -126,6 +129,7 @@ export default function Trending() {
               badge={has(b) ? tx("Owned") : null} badgeOk />
           ))}
         </div>
+        </>
       )}
       {items?.length > 0 && more && <div ref={sentinel} className="more-sentinel" />}
       {loadingMore && <div className="loading-label"><span className="dots"><i /><i /><i /></span>{tx("Loading more…")}</div>}

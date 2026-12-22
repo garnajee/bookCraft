@@ -9,9 +9,26 @@ const GB = 'https://www.googleapis.com/books/v1/volumes'
 const GB_FIELDS = 'totalItems,items(id,volumeInfo(title,subtitle,authors,publisher,publishedDate,description,industryIdentifiers,pageCount,categories,language,imageLinks))'
 // Google Books with the API key (keyless requests are always refused by Google: error 429).
 const keyParam = () => (cfg('googleBooksKey') ? `&key=${encodeURIComponent(cfg('googleBooksKey'))}` : '')
+// Back-off: after a 429/403 Google is not called again for a while (until tomorrow when it is the daily quota).
+const BLOCK = 'biblio.gbblock'
+const blockedUntil = () => { try { return Number(localStorage.getItem(BLOCK)) || 0 } catch { return 0 } }
+export const gbDown = () => !cfg('googleBooksKey') || Date.now() < blockedUntil()
+function gbBlock(daily) {
+  const d = new Date()
+  const until = daily ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 5).getTime() : Date.now() + 5 * 60e3
+  try { localStorage.setItem(BLOCK, String(until)) } catch { /* memory loss only */ }
+}
 async function gbJson(url) {
+  if (gbDown()) throw Object.assign(new Error('Google Books unavailable'), { gbDown: true })
   const r = await fetch(url + keyParam())
-  if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  if (!r.ok) {
+    if (r.status === 429 || r.status === 403) {
+      const t = await r.text().catch(() => '')
+      gbBlock(/quota|dailyLimit|perDay/i.test(t))
+      throw Object.assign(new Error(`HTTP ${r.status}`), { gbDown: true })
+    }
+    throw new Error(`HTTP ${r.status}`)
+  }
   return r.json()
 }
 
@@ -206,6 +223,25 @@ export async function googleBooksList(subject, order = 'newest', lang = '', page
   const q = subject ? `subject:${subject}` : 'fiction'
   const j = await gbJson(`${GB}?q=${encodeURIComponent(q)}&orderBy=${order}&maxResults=${limit}&startIndex=${(page - 1) * limit}&printType=books&fields=${encodeURIComponent(GB_FIELDS)}${lang ? `&langRestrict=${lang}` : ''}`)
   return (j.items || []).map(fromGoogle).filter((b) => b?.cover)
+}
+
+// Fallbacks for the Google lists (no key, quota reached): Open Library, same shape.
+const OL_LANG = { fr: 'fre', en: 'eng', es: 'spa', de: 'ger', it: 'ita' }
+export async function openLibraryNew(lang = '', page = 1, limit = 12) {
+  const y = new Date().getFullYear()
+  const q = `first_publish_year:[${y - 1} TO ${y}]${OL_LANG[lang] ? ` language:${OL_LANG[lang]}` : ''}`
+  const j = await getJson(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&sort=new&limit=${limit}&page=${page}&fields=key,title,author_name,first_publish_year,isbn,cover_i,publisher,number_of_pages_median`)
+  return (j.docs || []).map(fromOpenLibraryDoc).filter((b) => b?.cover)
+}
+export async function openLibrarySubject(subject, lang = '', page = 1, limit = 12) {
+  const sub = (subject || 'fiction').toLowerCase()
+  if (!OL_LANG[lang]) {
+    const j = await getJson(`https://openlibrary.org/subjects/${encodeURIComponent(sub.replace(/\s+/g, '_'))}.json?limit=${limit}&offset=${(page - 1) * limit}`)
+    return (j.works || []).map((w) => fromOpenLibraryDoc({ key: w.key, title: w.title, author_name: (w.authors || []).map((a) => a.name), first_publish_year: w.first_publish_year, cover_i: w.cover_id })).filter((b) => b?.cover)
+  }
+  const q = `subject:"${sub}" language:${OL_LANG[lang]}`
+  const j = await getJson(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=${limit}&page=${page}&fields=key,title,author_name,first_publish_year,isbn,cover_i,publisher,number_of_pages_median`)
+  return (j.docs || []).map(fromOpenLibraryDoc).filter((b) => b?.cover)
 }
 
 // After a fast add: full background check (missing fields, cover that really displays).
