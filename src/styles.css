@@ -362,3 +362,16 @@ html.native-scan .app { visibility: hidden; }
 /* Trending language */
 .trend-langs { align-items: center; padding-bottom: 8px; }
 .trend-langs > svg { flex: none; color: var(--text-2, var(--text)); opacity: .7; }
+
+/* QR codes */
+.qr-small { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0 auto 14px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--text2); font: inherit; }
+.qr-small .qr-svg { border-radius: 12px; border: 1px solid var(--card-press); }
+.qr-hint { font-size: 12px; }
+.qr-big { display: flex; justify-content: center; padding: 0 16px; }
+.qr-big .qr-svg { width: min(86vw, 360px); height: auto; border-radius: 12px; }
+.qr-scan-overlay { position: fixed; inset: 0; z-index: 90; background: #000; display: flex; flex-direction: column; justify-content: center; padding: calc(env(safe-area-inset-top) + 8px) 16px 16px; }
+.qr-scan-overlay > .icon-btn { position: absolute; top: calc(env(safe-area-inset-top) + 8px); left: 12px; z-index: 2; color: #fff; background: rgba(0, 0, 0, .45); }
+.qr-scan-overlay .scanner { margin-bottom: 0; }
+.scanner .frame.qr { left: 18%; right: 18%; top: 18%; bottom: 18%; }
+.ns-frame.qr { aspect-ratio: 1 / 1; width: 70%; max-width: 320px; }
+html.native-scan .scrim { visibility: hidden; }

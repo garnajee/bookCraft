@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { QrCode, QrScanButton } from '../components/Qr'
 import { Page, Card, Row, Label, Sheet, Field, Switch, Bell, timeAgo, useToast } from '../components/Ui'
 import { useProfile, setProfile, displayName, profileCode, readProfileCode, getProfile } from '../profile'
 import { cacheStats, clearCoverCache, trimCoverCache, coverFormat } from '../covers'
@@ -141,9 +142,9 @@ export default function Settings() {
     toast(tx("You are now {0}", [displayName(p, getProfile().id)]))
   }
   // Same identity on another device: reading and ratings are tied to this profile.
-  const importProfile = async () => {
+  const importProfile = async (scanned) => {
     try {
-      const j = readProfileCode(codeIn)
+      const j = readProfileCode(typeof scanned === 'string' ? scanned : codeIn)
       const old = getProfile().id
       if (j.id !== old) {
         const books = (await db.books.toArray()).filter((b) => b.userData?.[old])
@@ -340,12 +341,14 @@ export default function Settings() {
       </Sheet>
 
       <Sheet open={codeOpen} onClose={() => setCodeOpen(false)} title={tx("Profile on another device")}
-        actions={<><button className="btn text" onClick={() => setCodeOpen(false)}>{tx("Close")}</button><button className="btn text" disabled={!codeIn.trim()} onClick={importProfile}>{tx("Use this code")}</button></>}>
+        actions={<><button className="btn text" onClick={() => setCodeOpen(false)}>{tx("Close")}</button><button className="btn text" disabled={!codeIn.trim()} onClick={() => importProfile()}>{tx("Use this code")}</button></>}>
         <div style={{ padding: '0 24px' }}>
           <div className="hint" style={{ padding: '0 0 8px' }}>{tx("On the other device, paste this code to be recognised as the same person (your reading and ratings follow you):")}</div>
+          <QrCode text={profileCode()} title={tx("Profile code")} />
           <div className="code-box" onClick={() => navigator.clipboard?.writeText(profileCode()).then(() => toast(tx("Code copied")))}>{profileCode()}</div>
           <div className="hint" style={{ padding: '14px 0 8px' }}>{tx("Or paste the code from another device here:")}</div>
           <textarea className="input" style={{ background: 'var(--bg)', borderRadius: 14, minHeight: 70 }} value={codeIn} onChange={(e) => setCodeIn(e.target.value)} placeholder="PRO1.…" />
+          <QrScanButton prefix="PRO1." style={{ marginTop: 10 }} onCode={(c) => importProfile(c)} />
         </div>
       </Sheet>
 

@@ -101,16 +101,19 @@ export default function AddBook() {
             <Row icon="search" color="#f2994a" title={tx("Search by title or author")} sub={tx("Title, author, keyword…")} chevron onClick={() => setMode('search')} />
             <label className="row with-icon" style={{ cursor: 'pointer' }}>
               <div className="squircle" style={{ background: '#2d9cdb' }}><Icon name="camera" /></div>
-              <div className="row-body"><div className="row-title">{tx("Barcode photo")}</div><div className="row-sub">{tx("Take or pick a photo of the barcode")}</div></div>
+              <div className="row-body"><div className="row-title">{tx("Barcode from a gallery photo")}</div><div className="row-sub">{tx("Pick a photo from your gallery: the barcode is found automatically")}</div></div>
               <div className="row-end"><Icon name="chevron" size={18} /></div>
-              <input type="file" accept="image/*" capture="environment" hidden onChange={async (e) => {
+              <input type="file" accept="image/*" hidden onChange={async (e) => {
                 const f = e.target.files[0]; e.target.value = ''
                 if (!f) return
+                setBusy(true)
                 const code = await decodePhoto(f).catch(() => null)
-                if (code) { setMode('isbn'); onScan(code) } else { feedback('error'); toast(tx("No readable barcode on the photo")) }
+                setBusy(false)
+                if (code) { setMode('isbn'); onScan(code) } else { feedback('error'); toast(tx("No barcode found in this photo. Try a sharper, closer shot.")) }
               }} />
             </label>
           </Card>
+          {busy && <Spinner />}
           <Label>{tx("Other ways")}</Label>
           <Card>
             <Row icon="edit" color="#9b51e0" title={tx("Manual entry")} sub={tx("Fill in the record yourself")} chevron onClick={() => openDraft({})} />
@@ -135,12 +138,14 @@ export default function AddBook() {
           <Card>
             <label className="row with-icon" style={{ cursor: 'pointer' }}>
               <div className="squircle" style={{ background: '#2d9cdb' }}><Icon name="camera" /></div>
-              <div className="row-body"><div className="row-title">{tx("Barcode photo")}</div><div className="row-sub">{tx("If the live camera does not work")}</div></div>
-              <input type="file" accept="image/*" capture="environment" hidden onChange={async (e) => {
+              <div className="row-body"><div className="row-title">{tx("Barcode from a gallery photo")}</div><div className="row-sub">{tx("If the live camera does not work")}</div></div>
+              <input type="file" accept="image/*" hidden onChange={async (e) => {
                 const f = e.target.files[0]; e.target.value = ''
                 if (!f) return
+                setBusy(true)
                 const code = await decodePhoto(f).catch(() => null)
-                code ? onScan(code) : (feedback('error'), toast(tx("No readable barcode on the photo")))
+                setBusy(false)
+                code ? onScan(code) : (feedback('error'), toast(tx("No barcode found in this photo. Try a sharper, closer shot.")))
               }} />
             </label>
             <Row icon="bolt" color="#f2994a" title={tx("Batch add")} sub={tx("Each scanned code is added right away")} end={<Switch checked={batch} onChange={setBatch} label={tx("Batch add")} />} />

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
+import { QrCode, QrScanButton } from '../components/Qr'
 import { Page, Card, Row, Label, Sheet, Field, Empty, Spinner, useToast } from '../components/Ui'
 import Icon from '../components/Icon'
 import FolderPicker from '../components/FolderPicker'
@@ -130,6 +131,7 @@ function Owner({ libId }) {
       <Sheet open={!!code} onClose={() => setCode('')} title={tx("Invitation code")}
         actions={<><button className="btn text" onClick={() => setCode('')}>{tx("Close")}</button><button className="btn text" onClick={() => shareCode(code)}>{tx("Send")}</button></>}>
         <div style={{ padding: '0 24px' }}>
+          <QrCode text={code} title={tx("Invitation code")} />
           <div className="code-box">{code}</div>
           <div className="hint" style={{ padding: '10px 0 0' }}>{tx("Your follower pastes this code in Settings › Join a shared library.")}</div>
         </div>
@@ -232,6 +234,7 @@ function Join() {
           <Card pad>
             <textarea className="input" style={{ minHeight: 110, padding: 0, borderRadius: 0 }} placeholder={tx("Paste the invitation code here (BIB1.…)")} value={code} onChange={(e) => setCode(e.target.value)} />
           </Card>
+          <QrScanButton prefix="BIB1." style={{ marginBottom: 14 }} onCode={(c) => { try { readInvite(c); setCode(c) } catch { toast(tx("Code not recognised")) } }} />
           {code && !invite && <div className="hint" style={{ color: 'var(--danger)' }}>{tx("Code not recognised")}</div>}
           {invite && (
             <Card>

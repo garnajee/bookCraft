@@ -28,11 +28,11 @@ async function zxingWasm() {
 }
 
 // Decoder for an image (ImageData or canvas).
-async function makeDecoder() {
+async function makeDecoder(qr) {
   if ('BarcodeDetector' in window) {
     try {
       const supported = await window.BarcodeDetector.getSupportedFormats()
-      const formats = FORMATS.filter((f) => supported.includes(f))
+      const formats = (qr ? ['qr_code'] : FORMATS).filter((f) => supported.includes(f))
       if (formats.length) {
         const det = new window.BarcodeDetector({ formats })
         return async (canvas) => (await det.detect(canvas)).map((c) => c.rawValue)
@@ -40,7 +40,7 @@ async function makeDecoder() {
     } catch { /* repli WebAssembly */ }
   }
   const z = await zxingWasm()
-  const opts = { formats: ['EAN13', 'EAN8', 'UPCA', 'UPCE'], tryHarder: false, tryRotate: false, tryInvert: false, tryDownscale: true, maxNumberOfSymbols: 1 }
+  const opts = { formats: qr ? ['QRCode'] : ['EAN13', 'EAN8', 'UPCA', 'UPCE'], tryHarder: false, tryRotate: false, tryInvert: false, tryDownscale: true, maxNumberOfSymbols: 1 }
   return async (canvas) => {
     const img = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height)
     return (await z.readBarcodes(img, opts)).filter((r) => r.isValid).map((r) => r.text)
@@ -50,9 +50,23 @@ async function makeDecoder() {
 export const preloadScanner = () => { if (!('BarcodeDetector' in window) && !isNative()) zxingWasm().catch(() => {}) }
 
 // Decodes a barcode from a photo (thorough attempts: rotation, inversion, downscaling).
+// Big photos are downscaled first (speed and memory); with several barcodes, the ISBN found most often wins.
+const PHOTO_MAX = 1800
+async function photoData(file) {
+  const bmp = await createImageBitmap(file)
+  const k = Math.min(1, PHOTO_MAX / Math.max(bmp.width, bmp.height))
+  const c = document.createElement('canvas')
+  c.width = Math.round(bmp.width * k)
+  c.height = Math.round(bmp.height * k)
+  const ctx = c.getContext('2d', { willReadFrequently: true })
+  ctx.drawImage(bmp, 0, 0, c.width, c.height)
+  bmp.close?.()
+  return ctx.getImageData(0, 0, c.width, c.height)
+}
 export async function decodePhoto(file) {
   const z = await zxingWasm()
-  const res = await z.readBarcodes(file, { formats: ['EAN13', 'EAN8', 'UPCA', 'UPCE'], tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true, maxNumberOfSymbols: 4 })
+  const img = await photoData(file).catch(() => file)
+  const res = await z.readBarcodes(img, { formats: ['EAN13', 'EAN8', 'UPCA', 'UPCE'], tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true, maxNumberOfSymbols: 4 })
   const counts = new Map()
   for (const r of res) {
     const c = cleanIsbn(r.text)
@@ -81,16 +95,32 @@ function useConfirm(onIsbn, pausedRef) {
   }
 }
 
+// QR mode: the first QR text is handed over as is (the caller validates it).
+function useQrOnce(onCode, pausedRef) {
+  const cb = useRef(onCode)
+  cb.current = onCode
+  const done = useRef(false)
+  return (raw) => {
+    if (!raw || done.current || pausedRef.current) return
+    done.current = true
+    // The caller returns false to reject the code: scanning resumes after a short pause.
+    if (cb.current(raw) === false) setTimeout(() => { done.current = false }, 1500)
+  }
+}
+
+// Props: onIsbn(isbn) for books, or qr + onCode(text) to read a QR code.
 export default function Scanner(props) {
   return isNative() ? <NativeScanner {...props} /> : <WebScanner {...props} />
 }
 
 // ---------- Android: native ML Kit, camera behind the page ----------
-function NativeScanner({ onIsbn, paused, onClose, footer }) {
+function NativeScanner({ onIsbn, qr, onCode, paused, onClose, footer }) {
   const pausedRef = useRef(paused)
   pausedRef.current = paused
-  const found = useConfirm(onIsbn, pausedRef)
-  const [msg, setMsg] = useState(tx("Place the barcode inside the frame"))
+  const foundIsbn = useConfirm(onIsbn, pausedRef)
+  const foundQr = useQrOnce(onCode, pausedRef)
+  const found = qr ? foundQr : foundIsbn
+  const [msg, setMsg] = useState(qr ? tx("Place the QR code inside the frame") : tx("Place the barcode inside the frame"))
 
   useEffect(() => {
     if (paused) return
@@ -104,7 +134,7 @@ function NativeScanner({ onIsbn, paused, onClose, footer }) {
       if (cancelled) return
       document.documentElement.classList.add('native-scan')
       await BarcodeScanner.addListener('barcodesScanned', (e) => { for (const b of e.barcodes) found(b.rawValue || b.displayValue) })
-      await BarcodeScanner.startScan({ formats: [BarcodeFormat.Ean13, BarcodeFormat.Ean8, BarcodeFormat.UpcA, BarcodeFormat.UpcE] })
+      await BarcodeScanner.startScan({ formats: qr ? [BarcodeFormat.QrCode] : [BarcodeFormat.Ean13, BarcodeFormat.Ean8, BarcodeFormat.UpcA, BarcodeFormat.UpcE] })
       if (cancelled) { BarcodeScanner.stopScan(); BarcodeScanner.removeAllListeners() }
     })().catch((e) => setMsg(tx("Camera unavailable: {0}", [e.message])))
     return () => {
@@ -122,7 +152,7 @@ function NativeScanner({ onIsbn, paused, onClose, footer }) {
       <div className="ns-top">
         <button className="icon-btn" aria-label={tx("Close the scanner")} onClick={onClose}><Icon name="close" /></button>
       </div>
-      <div className="ns-frame"><div className="laser" /></div>
+      <div className={`ns-frame${qr ? ' qr' : ''}`}>{!qr && <div className="laser" />}</div>
       <div className="ns-msg">{msg}</div>
       {footer && <div className="ns-footer">{footer}</div>}
     </div>,
@@ -131,12 +161,14 @@ function NativeScanner({ onIsbn, paused, onClose, footer }) {
 }
 
 // ---------- Navigateur ----------
-function WebScanner({ onIsbn, paused }) {
+function WebScanner({ onIsbn, qr, onCode, paused }) {
   const video = useRef(null)
   const [msg, setMsg] = useState(tx("Opening the camera…"))
   const pausedRef = useRef(paused)
   pausedRef.current = paused
-  const found = useConfirm(onIsbn, pausedRef)
+  const foundIsbn = useConfirm(onIsbn, pausedRef)
+  const foundQr = useQrOnce(onCode, pausedRef)
+  const found = qr ? foundQr : foundIsbn
 
   useEffect(() => {
     let cancelled = false
@@ -147,7 +179,7 @@ function WebScanner({ onIsbn, paused }) {
         setMsg(window.isSecureContext ? tx("Camera not supported: use “Photo”") : tx("The camera requires an https:// address: use “Photo”"))
         return
       }
-      const decoderP = makeDecoder() // prepared while the camera opens
+      const decoderP = makeDecoder(qr) // prepared while the camera opens
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, focusMode: { ideal: 'continuous' } }, audio: false,
@@ -161,7 +193,7 @@ function WebScanner({ onIsbn, paused }) {
       v.srcObject = stream
       try { await v.play() } catch { /* autoplay takes over */ }
       const decode = await decoderP
-      setMsg(tx("Place the barcode inside the frame"))
+      setMsg(qr ? tx("Place the QR code inside the frame") : tx("Place the barcode inside the frame"))
       // Central band (where the frame is), reduced to 960 px wide at most.
       const canvas = document.createElement('canvas')
       const ctx = canvas.getContext('2d', { willReadFrequently: true })
@@ -170,8 +202,8 @@ function WebScanner({ onIsbn, paused }) {
         if (cancelled) return
         if (!busy && !pausedRef.current && v.readyState >= 2 && v.videoWidth) {
           busy = true
-          const sw = v.videoWidth * 0.8
-          const sh = v.videoHeight * 0.45
+          const sw = qr ? v.videoWidth : v.videoWidth * 0.8
+          const sh = qr ? v.videoHeight : v.videoHeight * 0.45
           const k = Math.min(1, 960 / sw)
           canvas.width = Math.round(sw * k)
           canvas.height = Math.round(sh * k)
@@ -195,8 +227,8 @@ function WebScanner({ onIsbn, paused }) {
   return (
     <div className="scanner">
       <video ref={video} playsInline muted autoPlay />
-      <div className="frame" />
-      <div className="laser" />
+      <div className={`frame${qr ? ' qr' : ''}`} />
+      {!qr && <div className="laser" />}
       <div className="msg">{msg}</div>
     </div>
   )
