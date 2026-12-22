@@ -6,7 +6,7 @@ import { HelpCsv, HelpCalibre, HelpSqlite, HelpEbooks, HelpIsbn, HelpBookCatalog
 import { notify } from '../notifications'
 import { lookupIsbn } from '../api/books'
 import { extractIsbns } from '../isbn'
-import { tx } from '../i18n'
+import { tx, txn } from '../i18n'
 import {
   readCsv, readSheet, readJson, readSqlite, readEbook, booksToRows, booksToBookCatalogue, booksToCalibre,
   toCsv, toSheet, toSqlite, ebooksZip, download,
@@ -66,7 +66,10 @@ export default function ImportExport() {
     const existing = await liveBooks(lib.id)
     const isbns = new Set(existing.map((b) => b.isbn).filter(Boolean))
     const ids = new Set(existing.map((b) => b.id))
-    let list = skipDup ? books.filter((b) => !(b.isbn && isbns.has(b.isbn)) && !ids.has(b.id)) : books.map((b) => (ids.has(b.id) ? { ...b, id: undefined } : b))
+    // Books without an ISBN are matched on title + authors.
+    const key = (b) => [b.title, ...(b.authors || []).slice().sort()].map((x) => String(x || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()).join('|')
+    const titles = new Set(existing.filter((b) => !b.isbn).map(key))
+    let list = skipDup ? books.filter((b) => !(b.isbn ? isbns.has(b.isbn) : titles.has(key(b))) && !ids.has(b.id)) : books.map((b) => (ids.has(b.id) ? { ...b, id: undefined } : b))
     const skipped = books.length - list.length
     if (complete) {
       const todo = list.filter((b) => b.isbn && (!b.title || !b.cover || !b.authors?.length))
@@ -87,7 +90,7 @@ export default function ImportExport() {
       if (f) await db.files.put({ bookId: b.id, name: f.name, blob: f, size: f.size })
     }
     setProgress(null)
-    toast(`${saved.length} book(s) imported${skipped ? `, ${skipped} duplicate(s) skipped` : ''}`)
+    toast(txn(saved.length, '{0} book imported|{0} books imported') + (skipped ? txn(skipped, ', {0} duplicate skipped|, {0} duplicates skipped') : ''))
     notify({ title: tx("Import finished: {0} book(s)", [saved.length]), body: tx("In “{0}”{1}", [lib.name, skipped ? ` · ${skipped} duplicate(s) skipped` : '']), kind: 'info', link: '/' })
   }
 
@@ -111,7 +114,7 @@ export default function ImportExport() {
     await addBooks(lib.id, found)
     setProgress(null)
     setIsbnText(missing.length ? tx("ISBNs not found:\n{0}", [missing.join('\n')]) : '')
-    toast(`${found.length} book(s) added${missing.length ? tx(", {0} not found", [missing.length]) : ''}${isbns.length - todo.length ? tx(", {0} already present", [isbns.length - todo.length]) : ''}`)
+    toast(`${txn(found.length, '{0} book added|{0} books added')}${missing.length ? tx(", {0} not found", [missing.length]) : ''}${isbns.length - todo.length ? tx(", {0} already present", [isbns.length - todo.length]) : ''}`)
     if (missing.length) setIsbnOpen(true)
   }
 
@@ -177,8 +180,8 @@ export default function ImportExport() {
             <div className="row-title">{tx("Import files")}</div>
             <div className="row-sub">{tx("CSV, Excel (xlsx, xls, ods), Book Catalogue, Goodreads, Calibre (CSV or metadata.db), SQLite database, JSON backup")}</div>
           </div>
-          <HelpCsv />
           <input type="file" hidden multiple accept=".csv,.tsv,.xlsx,.xls,.ods,.numbers,.json,.db,.sqlite,.sqlite3,.txt" onChange={(e) => { readFiles(e.target.files); e.target.value = '' }} />
+          <HelpCsv />
         </label>
         <label className={`row with-icon${ro ? ' disabled' : ''}`} style={{ cursor: 'pointer' }}>
           <div className="squircle" style={{ background: '#2d9cdb' }}><Icon name="book" /></div>
@@ -186,8 +189,8 @@ export default function ImportExport() {
             <div className="row-title">{tx("Bulk import ebooks")}</div>
             <div className="row-sub">{tx("EPUB (title, author, ISBN and cover read automatically), PDF, MOBI, AZW3, CBZ…")}</div>
           </div>
-          <HelpEbooks />
           <input type="file" hidden multiple accept=".epub,.pdf,.mobi,.azw,.azw3,.fb2,.cbz,.cbr" onChange={(e) => { readFiles(e.target.files); e.target.value = '' }} />
+          <HelpEbooks />
         </label>
         <Row icon="scan" color="#f2994a" title={tx("ISBN list")} sub={tx("Paste ISBN-10 or ISBN-13 (one per line, or a .txt file): records and covers are fetched")} end={<HelpIsbn />} onClick={() => setIsbnOpen(true)} disabled={ro} />
       </Card>
@@ -197,13 +200,13 @@ export default function ImportExport() {
         <Row icon="library" color="#9b51e0" title={tx("From Book Catalogue")} sub={tx("Export from the original app")} end={<HelpBookCatalogue />} />
       </Card>
       <Card>
-        <Row title={tx("Skip duplicates")} sub={tx("Same ISBN already present")} end={<Switch checked={skipDup} onChange={setSkipDup} label={tx("Skip duplicates")} />} />
+        <Row title={tx("Skip duplicates")} sub={tx("Same ISBN, or same title and authors")} end={<Switch checked={skipDup} onChange={setSkipDup} label={tx("Skip duplicates")} />} />
         <Row title={tx("Complete records online")} sub={tx("Title, authors and cover via Google Books / Open Library")} end={<Switch checked={complete} onChange={setComplete} label={tx("Complete")} />} />
       </Card>
 
       <Label>{tx("Export")}</Label>
       <Card>
-        <Row title={tx("All libraries")} sub={allLibs ? `${libs.length} libraries` : tx("Only “{0}”", [lib.name])} end={<Switch checked={allLibs} onChange={setAllLibs} label={tx("All libraries")} />} />
+        <Row title={tx("All libraries")} sub={allLibs ? txn(libs.length, '{0} library|{0} libraries') : tx("Only “{0}”", [lib.name])} end={<Switch checked={allLibs} onChange={setAllLibs} label={tx("All libraries")} />} />
       </Card>
       <Card>
         <Row icon="file" color="#24a148" title={tx("CSV")} sub={tx("Universal spreadsheet format")} onClick={() => exp('csv')} />

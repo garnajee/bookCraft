@@ -1,5 +1,6 @@
 // Import / export: CSV, Excel/ODS, Calibre, Book Catalogue, ISBN list, JSON, SQLite, ebooks.
 import Papa from 'papaparse'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import { cleanIsbn, to13, isValidIsbn } from '../isbn'
 import { EMPTY_BOOK, uid } from '../db'
 import { tx } from '../i18n'
@@ -19,7 +20,8 @@ const ALIASES = {
   genre: ['genre', 'tags', 'categories', 'category', 'catégorie', 'categorie', 'subjects'],
   language: ['language', 'languages', 'langue'],
   description: ['description', 'comments', 'résumé', 'resume', 'summary'],
-  notes: ['notes', 'private notes', 'my review', 'commentaire'],
+  notes: ['notes', 'private notes', 'commentaire'],
+  review: ['my review', 'review'],
   rating: ['rating', 'my rating', 'note', 'évaluation'],
   read: ['read', 'lu', 'exclusive shelf', 'statut'],
   readStart: ['read_start', 'date started', 'début lecture'],
@@ -50,7 +52,7 @@ function headerMap(headers) {
 
 const truthy = (v) => /^(1|true|yes|oui|vrai|x|read|lu)$/i.test(String(v).trim())
 
-function splitAuthors(v) {
+function splitAuthors(v, lastFirst = false) {
   const s = String(v || '').trim()
   if (!s) return []
   // Book Catalogue: "Last, First|Last2, First2"; Calibre: "A & B"; others: "A; B"
@@ -58,9 +60,20 @@ function splitAuthors(v) {
   return parts.map((a) => {
     const t = a.trim()
     const m = t.match(/^([^,]+),\s*(.+)$/)
-    return m && s.includes('|') ? `${m[2]} ${m[1]}` : t
+    return m && (lastFirst || s.includes('|')) ? `${m[2]} ${m[1]}` : t
   }).filter(Boolean)
 }
+
+// Dates: 2019/03/04, 2019-3-4, 2019-03-04T10:00:00+00:00 become 2019-03-04; anything else is kept as is.
+function normDate(v) {
+  if (v instanceof Date) return isNaN(v) ? '' : v.toISOString().slice(0, 10)
+  const s = String(v ?? '').trim()
+  const m = s.match(/^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})(?:[T\s].*)?$/)
+  return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : s
+}
+
+// Calibre writes series_index as "2.0": show "2".
+const cleanIndex = (v) => String(v ?? '').trim().replace(/^(\d+)\.0+$/, '$1')
 
 function parseSeries(v) {
   const s = String(v || '').split('|')[0].trim()
@@ -75,31 +88,32 @@ function findIsbn(v) {
   return isValidIsbn(c) ? to13(c) : c
 }
 
-export function rowToBook(row, map) {
+// opts.rating10: ratings are out of 10 (Calibre, 2 per star); opts.lastFirst: authors are "Last, First" (Book Catalogue).
+export function rowToBook(row, map, opts = {}) {
   const g = (f) => (map[f] ? row[map[f]] : undefined)
   const b = { ...EMPTY_BOOK }
   if (g('id') && /^[0-9a-f-]{16,}$/i.test(g('id'))) b.id = String(g('id'))
   b.title = String(g('title') ?? '').trim()
   b.subtitle = String(g('subtitle') ?? '')
-  b.authors = splitAuthors(g('authors'))
+  b.authors = splitAuthors(g('authors'), opts.lastFirst)
   b.isbn = findIsbn(g('isbn'))
   b.publisher = String(g('publisher') ?? '')
-  b.publishedDate = g('publishedDate') instanceof Date ? g('publishedDate').toISOString().slice(0, 10) : String(g('publishedDate') ?? '').slice(0, 10)
+  b.publishedDate = normDate(g('publishedDate'))
   b.pages = String(g('pages') ?? '').replace(/\D/g, '')
   const ser = parseSeries(g('series'))
   b.series = ser.series
-  b.seriesNumber = String(g('seriesNumber') ?? '') || ser.seriesNumber
+  b.seriesNumber = cleanIndex(g('seriesNumber')) || cleanIndex(ser.seriesNumber)
   b.genre = String(g('genre') ?? '').split(/[,;|]/)[0].trim()
   b.language = String(g('language') ?? '')
   b.description = String(g('description') ?? '').replace(/<[^>]+>/g, '')
-  b.notes = String(g('notes') ?? '')
+  b.notes = [g('notes'), g('review')].map((x) => String(x ?? '').trim()).filter(Boolean).join('\n\n')
   let r = parseFloat(String(g('rating') ?? '0').replace(',', '.')) || 0
-  if (r > 5) r = r / 2 // Calibre rating out of 10
+  if (opts.rating10 || r > 5) r = r / 2
   b.rating = Math.round(r)
   const rd = g('read')
   b.read = rd === undefined ? false : truthy(rd) || norm(rd) === 'read'
-  b.readStart = String(g('readStart') ?? '')
-  b.readEnd = String(g('readEnd') ?? '')
+  b.readStart = normDate(g('readStart'))
+  b.readEnd = normDate(g('readEnd'))
   b.shelves = String(g('shelves') ?? '').split(/[;|,]/).map((s) => s.trim()).filter(Boolean)
   b.location = String(g('location') ?? '')
   b.format = String(g('format') ?? '')
@@ -107,17 +121,22 @@ export function rowToBook(row, map) {
   b.loanedTo = String(g('loanedTo') ?? '')
   b.price = String(g('price') ?? '')
   b.anthology = String(g('anthology') ?? '').split('|').map((s) => s.trim()).filter(Boolean)
-  b.cover = String(g('cover') ?? '')
+  // Calibre exports a local file path here: only keep addresses the app can load.
+  b.cover = /^(https?:|data:)/i.test(String(g('cover') ?? '').trim()) ? String(g('cover')).trim() : ''
   const added = Date.parse(g('addedAt'))
   if (added) b.addedAt = added
   return b
 }
 
-export function rowsToBooks(rows) {
+export function rowsToBooks(rows, opts = {}) {
   if (!rows.length) return []
   const map = headerMap(Object.keys(rows[0]))
+  const H = Object.keys(rows[0]).map(norm)
+  // Calibre CSV (also written by the app): rating out of 10. Book Catalogue: "Last, First" authors.
+  if (H.some((h) => ['identifiers', 'author_sort', 'pubdate'].includes(h))) opts = { ...opts, rating10: true }
+  if (map.authors && norm(map.authors) === 'author_details') opts = { ...opts, lastFirst: true }
   if (!map.title && !map.isbn) throw new Error(tx("Columns \"title\" or \"isbn\" not found in the file."))
-  return rows.map((r) => rowToBook(r, map)).filter((b) => b.title || b.isbn)
+  return rows.map((r) => rowToBook(r, map, opts)).filter((b) => b.title || b.isbn)
 }
 
 export async function readCsv(file) {
@@ -171,7 +190,7 @@ export async function readSqlite(file) {
       (SELECT lg.lang_code FROM books_languages_link l JOIN languages lg ON lg.id=l.lang_code WHERE l.book=b.id) AS languages
       FROM books b`)
     books = rows.map((r) => ({ ...r, series: r.series || '', series_index: r.series ? r.series_index : '' }))
-    books = rowsToBooks(books).map((b) => ({ ...b, id: undefined }))
+    books = rowsToBooks(books, { rating10: true }).map((b) => ({ ...b, id: undefined }))
   } else if (tables.includes('books')) {
     books = rowsToBooks(all('SELECT * FROM books'))
   } else throw new Error(tx("SQLite database not recognised (neither Calibre nor BookCraft)."))
@@ -207,7 +226,8 @@ export async function readEbook(file) {
     if (item) {
       const dir = opfPath.includes('/') ? opfPath.replace(/[^/]+$/, '') : ''
       const img = zip.file(decodeURIComponent(dir + item.getAttribute('href')))
-      if (img) b.cover = await shrinkImage(new Blob([await img.async('uint8array')], { type: item.getAttribute('media-type') }))
+      // A cover that cannot be read must not lose the rest of the metadata.
+      try { if (img) b.cover = await shrinkImage(new Blob([await img.async('uint8array')], { type: item.getAttribute('media-type') })) } catch (e) { console.warn('EPUB cover', e) }
     }
     return b
   } catch (e) {
@@ -266,8 +286,36 @@ export function booksToCalibre(books) {
   }))
 }
 
+// Website: blob URL + <a download>. Android app: system "save as" picker through the FileSaver plugin,
+// streamed in small base64 chunks (bounded memory, any size). The result is announced with an 'app-toast' event.
+const FileSaver = registerPlugin('FileSaver')
+const CHUNK = 3 * 1024 * 1024 // multiple of 3: every chunk is valid base64 on its own
+const toast = (message) => window.dispatchEvent(new CustomEvent('app-toast', { detail: message }))
+const blobToB64 = (blob) => new Promise((resolve, reject) => {
+  const r = new FileReader()
+  r.onload = () => resolve(String(r.result).slice(String(r.result).indexOf(',') + 1))
+  r.onerror = () => reject(r.error)
+  r.readAsDataURL(blob)
+})
+
+async function saveNative(name, blob, type) {
+  let opened = false
+  try {
+    const { cancelled } = await FileSaver.open({ name, mime: blob.type || type })
+    if (cancelled) return
+    opened = true
+    for (let i = 0; i < blob.size; i += CHUNK) await FileSaver.write({ data: await blobToB64(blob.slice(i, i + CHUNK)) })
+    await FileSaver.close()
+    toast(tx("Saved"))
+  } catch (e) {
+    if (opened) await FileSaver.close({ abort: true }).catch(() => {})
+    toast(tx("Could not save the file: {0}", [e?.message || e]))
+  }
+}
+
 export function download(name, data, type = 'text/plain') {
   const blob = data instanceof Blob ? data : new Blob([data], { type })
+  if (Capacitor.isNativePlatform()) return saveNative(name, blob, type)
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = name

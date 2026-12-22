@@ -5,7 +5,7 @@ import Icon from './Icon'
 import { pushBackHandler } from '../platform'
 import { useUnreadCount } from '../notifications'
 import { cfg } from '../config'
-import { tx } from '../i18n'
+import { tx, txn } from '../i18n'
 
 // One UI page: large title area, then a compact bar that appears when scrolling.
 export function Page({ title, sub, onTitleClick, back, actions, children, heroExtra }) {
@@ -137,8 +137,10 @@ export function ToastProvider({ children }) {
   useEffect(() => {
     // New internal notification: short banner.
     const h = (e) => show(`🔔 ${e.detail.title}`)
+    const t = (e) => show(e.detail)
     window.addEventListener('notification', h)
-    return () => window.removeEventListener('notification', h)
+    window.addEventListener('app-toast', t)
+    return () => { window.removeEventListener('notification', h); window.removeEventListener('app-toast', t) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   return (
@@ -167,7 +169,7 @@ export function Stars({ value = 0, onChange, size = 22 }) {
   return (
     <div className="stars">
       {[1, 2, 3, 4, 5].map((i) => (
-        <button key={i} type="button" className={`star${i <= value ? ' on' : ''}`} aria-label={`${i} star${i > 1 ? 's' : ''}`} onClick={() => onChange?.(i === value ? 0 : i)} disabled={!onChange}>
+        <button key={i} type="button" className={`star${i <= value ? ' on' : ''}`} aria-label={txn(i, '{0} star|{0} stars')} onClick={() => onChange?.(i === value ? 0 : i)} disabled={!onChange}>
           <Icon name="star" size={size} />
         </button>
       ))}
@@ -176,7 +178,7 @@ export function Stars({ value = 0, onChange, size = 22 }) {
 }
 
 export function timeAgo(t) {
-  if (!t) return 'never'
+  if (!t) return tx('never')
   const s = Math.round((Date.now() - t) / 1000)
   if (s < 60) return tx("just now")
   if (s < 3600) return tx("{0} min ago", [Math.round(s / 60)])

@@ -7,7 +7,7 @@ import { db, useLive, saveBook, deleteBook, myData, setMyData, othersData, avera
 import { displayName } from '../profile'
 import LoanSheet from '../components/LoanSheet'
 import { download } from '../io/formats'
-import { tx } from '../i18n'
+import { tx, txn } from '../i18n'
 
 export default function BookDetail() {
   const [params] = useSearchParams()
@@ -57,9 +57,9 @@ export default function BookDetail() {
         <div style={{ minWidth: 0 }}>
           <div className="detail-author">{(book.authors || []).join(', ') || tx("Unknown author")}</div>
           {book.subtitle && <div className="detail-meta">{book.subtitle}</div>}
-          {book.series && <div className="detail-meta">{book.series}{book.seriesNumber ? `, volume ${book.seriesNumber}` : ''}</div>}
+          {book.series && <div className="detail-meta">{book.series}{book.seriesNumber ? `, ${tx('volume {0}', [book.seriesNumber])}` : ''}</div>}
           <div style={{ marginTop: 10 }}><Stars value={mine.rating} onChange={(rating) => setMine({ rating })} /></div>
-          {avg && (avg.count > 1 || !mine.rating) && <div className="rating-avg"><Icon name="star" size={15} /> {avg.avg.toFixed(1)} {tx("/ 5 · average of")} {avg.count} {tx("member")}{avg.count > 1 ? 's' : ''}</div>}
+          {avg && (avg.count > 1 || !mine.rating) && <div className="rating-avg"><Icon name="star" size={15} /> {avg.avg.toFixed(1)} {tx("/ 5 · average of")} {txn(avg.count, '{0} member|{0} members')}</div>}
         </div>
       </div>
 
@@ -78,7 +78,7 @@ export default function BookDetail() {
           <Card>
             {others.map((o) => (
               <Row key={o.id} icon="user" color="#8e8e93" title={nameOf(o.id)}
-                sub={[o.read ? `Read${o.readEnd ? ` on ${o.readEnd}` : ''}` : tx("Not read yet"), o.readStart && !o.read ? tx("started on {0}", [o.readStart]) : ''].filter(Boolean).join(' · ')}
+                sub={[o.read ? (o.readEnd ? tx('Read on {0}', [o.readEnd]) : tx('Read')) : tx("Not read yet"), o.readStart && !o.read ? tx("started on {0}", [o.readStart]) : ''].filter(Boolean).join(' · ')}
                 end={o.rating ? <Stars value={o.rating} size={16} /> : ''} />
             ))}
           </Card>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Page, Sheet, Row, Empty, Label, Bell, timeAgo, useToast } from '../components/Ui'
 import Icon from '../components/Icon'
@@ -8,7 +8,7 @@ import { getSettings, saveSettings } from '../config'
 import { syncLibrary, getSyncStatus } from '../sync/engine'
 import { PROVIDER_INFO } from '../sync/providers'
 import UpdateBanner from '../components/UpdateBanner'
-import { tx } from '../i18n'
+import { tx, txn } from '../i18n'
 
 const GROUPS = [
   ['none', tx("No grouping")], ['author', tx("Author")], ['series', tx("Series")], ['genre', tx("Genre")],
@@ -44,6 +44,7 @@ export default function Library() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [libSheet, setLibSheet] = useState(false)
   const [optSheet, setOptSheet] = useState(false)
+  const dq = useDeferredValue(query) // typing stays responsive on large libraries
   const sync = useSyncStatus(lib?.id)
 
   useEffect(() => { saveSettings({ view, group, sort }) }, [view, group, sort])
@@ -56,7 +57,7 @@ export default function Library() {
 
   const shown = useMemo(() => {
     let list = books || []
-    const q = query.trim().toLowerCase()
+    const q = dq.trim().toLowerCase()
     if (q) list = list.filter((b) => [b.title, b.subtitle, b.isbn, b.series, b.publisher, b.genre, ...(b.authors || [])].join(' ').toLowerCase().includes(q))
     if (filter === 'unread') list = list.filter((b) => !myData(b).read)
     else if (filter === 'read') list = list.filter((b) => myData(b).read)
@@ -70,10 +71,10 @@ export default function Library() {
       author: (a, b) => collator.compare(surname(a.authors?.[0]), surname(b.authors?.[0])) || collator.compare(a.title, b.title),
       rating: (a, b) => (averageRating(b)?.avg || 0) - (averageRating(a)?.avg || 0),
       date: (a, b) => String(b.publishedDate).localeCompare(String(a.publishedDate)),
-      series: (a, b) => collator.compare(a.series || '~', b.series || '~') || (parseFloat(a.seriesNumber) || 0) - (parseFloat(b.seriesNumber) || 0),
+      series: (a, b) => (!a.series - !b.series) || collator.compare(a.series || '', b.series || '') || (parseFloat(a.seriesNumber) || 0) - (parseFloat(b.seriesNumber) || 0),
     }[sort]
     return [...list].sort(cmp)
-  }, [books, query, filter, sort])
+  }, [books, dq, filter, sort])
 
   const groups = useMemo(() => {
     if (group === 'none') return [['', shown]]
@@ -101,7 +102,7 @@ export default function Library() {
 
   // Progressive display: the first books right away, the rest while scrolling.
   const [limit, setLimit] = useState(60)
-  useEffect(() => setLimit(60), [lib?.id, filter, query, group, sort])
+  useEffect(() => setLimit(60), [lib?.id, filter, dq, group, sort])
   const sentinel = useRef(null)
   const totalShown = shown.length
   useEffect(() => {
@@ -124,9 +125,9 @@ export default function Library() {
   if (!lib) return null
   const readOnly = lib.readOnly
   const count = books?.length ?? 0
-  const subParts = [`${count} book${count > 1 ? 's' : ''}`]
+  const subParts = [txn(count, '{0} book|{0} books')]
   if (lib.role === 'follower') subParts.push(tx("shared with me"))
-  if (lib.sync) subParts.push(sync.state === 'syncing' ? tx("syncing…") : sync.state === 'error' || sync.state === 'auth' ? tx("sync error") : `synced ${timeAgo(lib.sync.lastSync)}`)
+  if (lib.sync) subParts.push(sync.state === 'syncing' ? tx("syncing…") : sync.state === 'error' || sync.state === 'auth' ? tx("sync error") : tx('synced {0}', [timeAgo(lib.sync.lastSync)]))
 
   const open = (b) => navigate(`/book?id=${b.id}`)
   const renderBooks = (list) => view === 'list' ? (
@@ -219,7 +220,7 @@ export default function Library() {
       <Sheet open={libSheet} onClose={() => setLibSheet(false)} title={tx("Libraries")}>
         {libs.map((l) => (
           <Row key={l.id} icon={l.role === 'follower' ? 'users' : 'library'} color={l.color} title={l.name}
-            sub={[l.role === 'follower' ? tx("Shared with me") : l.followers?.length ? `${l.followers.length} follower(s)` : tx("Personal"), l.sync ? PROVIDER_INFO[l.sync.provider]?.label : tx("On this device")].join(' · ')}
+            sub={[l.role === 'follower' ? tx("Shared with me") : l.followers?.length ? txn(l.followers.length, '{0} follower|{0} followers') : tx("Personal"), l.sync ? PROVIDER_INFO[l.sync.provider]?.label : tx("On this device")].join(' · ')}
             end={l.id === lib.id ? <Icon name="check" /> : ''}
             onClick={() => { setCurrentLibraryId(l.id); setLibSheet(false) }} />
         ))}

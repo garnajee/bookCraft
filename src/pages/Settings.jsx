@@ -13,7 +13,7 @@ import { useLive, db, createLibrary, updateLibrary, deleteLibrary, setCurrentLib
 import { PROVIDER_INFO, isConnected, getProvider, getDavAccount, setDavAccount } from '../sync/providers'
 import { startOAuth, setToken, APP_SCHEME, clientIdFor } from '../sync/oauth'
 import { cfg, getSettings, saveSettings } from '../config'
-import { tx, LANGUAGES } from '../i18n'
+import { tx, txn, LANGUAGES } from '../i18n'
 
 const COLORS = ['#3e7bfa', '#f2994a', '#27ae60', '#eb5757', '#9b51e0', '#2d9cdb', '#e2b93b', '#4f4f4f']
 
@@ -211,8 +211,8 @@ export default function Settings() {
       <Card>
         {libs.map((l) => (
           <Row key={l.id} icon={l.role === 'follower' ? 'users' : 'library'} color={l.color} title={l.name}
-            sub={[l.role === 'follower' ? tx("Shared by {0}", [l.owner || tx('another user')]) : l.followers?.length ? `${l.followers.length} follower(s)` : tx("Personal"),
-              l.sync ? `${PROVIDER_INFO[l.sync.provider].label}, synced ${timeAgo(l.sync.lastSync)}` : tx("Not synced")].join(' · ')}
+            sub={[l.role === 'follower' ? tx("Shared by {0}", [l.owner || tx('another user')]) : l.followers?.length ? txn(l.followers.length, '{0} follower|{0} followers') : tx("Personal"),
+              l.sync ? `${PROVIDER_INFO[l.sync.provider].label}, ${tx('synced {0}', [timeAgo(l.sync.lastSync)])}` : tx("Not synced")].join(' · ')}
             chevron onClick={() => { setLibSel(l.id); setName(l.name) }} />
         ))}
         <Row icon="plus" color="#8e8e93" title={tx("New library")} onClick={() => { setName(''); setNewLib(true) }} />
@@ -261,7 +261,7 @@ export default function Settings() {
 
       <Label>{tx("Notifications")}</Label>
       <Card>
-        <Row icon="bell" color="#e5484d" title={tx("Notification centre")} sub={unread ? tx('{0} unread', [unread]) : tx('Announcements, updates, sync')} chevron to="/notifications" />
+        <Row icon="bell" color="#e5484d" title={tx("Notification centre")} sub={unread ? txn(unread, '{0} unread|{0} unread') : tx('Announcements, updates, sync')} chevron to="/notifications" />
       </Card>
 
       <Label>{tx("Appearance")}</Label>
@@ -311,7 +311,7 @@ export default function Settings() {
             {name.trim() && name !== sel.name && <Row icon="check" color="#3e7bfa" title={tx("Rename")} onClick={() => updateLibrary(sel.id, { name: name.trim() }).then(() => toast(tx("Renamed")))} />}
             <Row icon="library" color={sel.color} title={tx("Open")} onClick={() => { setCurrentLibraryId(sel.id); navigate('/') }} />
             {sel.role !== 'follower' && <Row icon="cloud" color="#0364b8" title={tx("Cloud sync")} sub={sel.sync ? PROVIDER_INFO[sel.sync.provider].label : tx("Choose the cloud and the folder")} chevron to={`/cloud?lib=${sel.id}`} />}
-            <Row icon="users" color="#24a148" title={sel.role === 'follower' ? tx("Sharing") : tx("Share with followers")} sub={sel.role === 'follower' ? tx('Owner: {0}', [sel.owner || '—']) : `${sel.followers?.length || 0} follower(s)`} chevron to={`/share?lib=${sel.id}`} />
+            <Row icon="users" color="#24a148" title={sel.role === 'follower' ? tx("Sharing") : tx("Share with followers")} sub={sel.role === 'follower' ? tx('Owner: {0}', [sel.owner || '—']) : txn(sel.followers?.length || 0, '{0} follower|{0} followers')} chevron to={`/share?lib=${sel.id}`} />
             <Row icon="trash" color="#e5484d" danger title={sel.role === 'follower' ? tx("Leave this library") : tx("Delete from this device")}
               sub={sel.sync ? tx("The file in the cloud is kept") : tx("The books will be lost")}
               onClick={async () => {

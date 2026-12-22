@@ -61,9 +61,23 @@ export function loadMore(key) {
   return inflight[id]
 }
 
+// Lists nobody opened for days (other subjects/languages) are removed from localStorage.
+function pruneOld() {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i)
+      if (!k?.startsWith(LS)) continue
+      let v = null
+      try { v = JSON.parse(localStorage.getItem(k)) } catch { /* corrupted: removed */ }
+      if (!v || Date.now() - v.at > MAX_AGE) localStorage.removeItem(k)
+    }
+  } catch { /* ignored */ }
+}
+
 // Background prefetch (when the app is idle): each list’s first page, one after the other.
 export function prefetch(keys) {
   const run = async () => {
+    pruneOld()
     for (const k of keys) {
       if (!navigator.onLine) return
       if (isFresh(getCached(k))) continue

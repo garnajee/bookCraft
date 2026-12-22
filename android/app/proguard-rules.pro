@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Capacitor finds plugins and their methods by reflection (annotations).
+-keep class fr.garnajee.bibliotheque.*Plugin { *; }
+-keepattributes *Annotation*

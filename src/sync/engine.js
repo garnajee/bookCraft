@@ -60,6 +60,8 @@ export function mergeBooks(local, remote) {
   }
   return [...map.values()]
 }
+const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v)
+const sameJson = (a, b) => JSON.stringify(canon(a ?? null)) === JSON.stringify(canon(b ?? null))
 const sameBook = (a, b) => a && (a.updatedAt || 0) === (b.updatedAt || 0) && JSON.stringify(a.userData || {}) === JSON.stringify(b.userData || {})
 
 function libraryMeta(lib) {
@@ -94,21 +96,28 @@ export async function syncLibrary(libId) {
       let meta = libraryMeta(current)
       const rl = remoteData?.library
       if (rl && (rl.updatedAt || 0) > (current.updatedAt || 0)) meta = { ...meta, ...rl, id: libId }
+      // Same creation date on every device (the earliest), otherwise each device rewrites the file in turn.
+      const created = [current.createdAt, rl?.createdAt].filter(Boolean)
+      if (created.length) meta.createdAt = Math.min(...created)
       meta.members = mergeMaps(rl?.members, current.members)
       const mine = memberEntry(current.role === 'follower' ? 'follower' : 'owner')
       if (!meta.members[me()] || meta.members[me()].pseudo !== mine.pseudo || meta.members[me()].role !== mine.role) meta.members[me()] = mine
 
       const before = new Set(localBooks.map((b) => b.id))
       const payload = { app: 'bibliotheque', version: 2, savedAt: now(), library: meta, books: merged.map(compact) }
+      // Nothing new for the remote file: no compression and no upload (saves data and battery).
+      const remoteById = new Map(remoteBooks.map((b) => [b.id, b]))
+      const upToDate = !!remoteData && remoteBooks.length === merged.length && sameJson(meta, libraryMeta({ ...rl, id: libId })) &&
+        merged.every((b) => sameBook(remoteById.get(b.id), b))
       try {
-        const w = await p.write(s.folder, name, await gzip(JSON.stringify(payload)), { file, etag: remote?.etag })
+        const w = upToDate ? { file, etag: remote?.etag } : await p.write(s.folder, name, await gzip(JSON.stringify(payload)), { file, etag: remote?.etag })
         await db.transaction('rw', db.books, db.libraries, async () => {
           const byId = new Map(localBooks.map((b) => [b.id, b]))
           const changed = merged.filter((b) => !sameBook(byId.get(b.id), b))
           if (changed.length) await db.books.bulkPut(changed)
           await db.libraries.update(libId, {
             name: meta.name, color: meta.color, shelves: meta.shelves || [], followers: meta.followers || [],
-            owner: meta.owner, members: meta.members, updatedAt: meta.updatedAt,
+            owner: meta.owner, members: meta.members, updatedAt: meta.updatedAt, createdAt: meta.createdAt,
             sync: { ...current.sync, file: w.file, fileName: name, etag: w.etag, lastSync: now() },
           })
         })
@@ -141,14 +150,15 @@ export function startAutoSync() {
     timers[libId] = setTimeout(() => syncLibrary(libId).catch(() => {}), delay)
   }
   window.addEventListener('library-changed', (e) => e.detail && schedule(e.detail))
-  const all = async () => {
-    if (!navigator.onLine) return
-    for (const l of await db.libraries.toArray()) if (l.sync?.provider) schedule(l.id, 500)
+  // Never in the background; when coming back to the foreground, only if the last sync is older than 2 minutes.
+  const all = async (minAge = 0) => {
+    if (!navigator.onLine || document.visibilityState === 'hidden') return
+    for (const l of await db.libraries.toArray()) if (l.sync?.provider && Date.now() - (l.sync.lastSync || 0) >= minAge) schedule(l.id, 500)
   }
-  window.addEventListener('online', all)
-  window.addEventListener('profile', all)
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && all())
-  setInterval(all, 5 * 60 * 1000)
+  window.addEventListener('online', () => all())
+  window.addEventListener('profile', () => all())
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && all(120e3))
+  setInterval(() => all(240e3), 5 * 60 * 1000)
   all()
 }
 

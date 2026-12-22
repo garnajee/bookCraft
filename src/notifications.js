@@ -82,6 +82,14 @@ export function getUpdate() {
   } catch { return null }
 }
 
+// Release body (markdown) to a short plain text: no headings, bold, links, code or "Full Changelog" line.
+export function releaseNotes(body) {
+  return String(body || '').split('\n')
+    .map((l) => l.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]+>/g, '').replace(/https?:\/\/\S+/g, '').replace(/[*_`~]+/g, '').replace(/^[#>\-+\s]+/, '').trim())
+    .filter((l) => l && !/^full changelog\b/i.test(l) && !/^what.s changed\b/i.test(l))
+    .slice(0, 3).join(' · ')
+}
+
 // force: manual check from Settings (ignores the hourly limit). Returns the available update or null.
 export async function checkGithubRelease({ force = false } = {}) {
   const repo = cfg('githubRepo')
@@ -95,7 +103,7 @@ export async function checkGithubRelease({ force = false } = {}) {
     version = rel.tag_name
     url = rel.html_url
     apk = (rel.assets || []).find((a) => /\.apk$/i.test(a.name))?.browser_download_url
-    notes = String(rel.body || '').split('\n').map((l) => l.replace(/^[#*\-\s]+/, '')).filter(Boolean).slice(0, 3).join(' · ')
+    notes = releaseNotes(rel.body)
   } else if (r.status === 404) {
     const t = await fetch(`https://api.github.com/repos/${repo}/tags?per_page=30`, { cache: 'no-store' })
     if (!t.ok) throw new Error(tx('GitHub: error {0}', [t.status]))
@@ -134,6 +142,9 @@ export async function runStartupHousekeeping() {
     await db.notifications.delete('feed:welcome-1.1') // hard-coded welcome message of old feeds
     const stale = await db.notifications.filter((n) => typeof n.id === 'string' && n.id.startsWith('update:') && !newer(n.id.slice(7), APP_VERSION)).primaryKeys()
     if (stale.length) await db.notifications.bulkDelete(stale)
+    // The table must not grow forever: only the newest 200 are kept.
+    const old = await db.notifications.orderBy('createdAt').reverse().offset(200).primaryKeys()
+    if (old.length) await db.notifications.bulkDelete(old)
   } catch { /* ignored */ }
   try {
     const last = localStorage.getItem(VERSION_KEY)
@@ -147,6 +158,6 @@ export async function runStartupHousekeeping() {
 // At startup, every hour, and whenever the app comes back to the foreground.
 export function startFeed() {
   runStartupHousekeeping().then(checkAll, checkAll)
-  setInterval(checkAll, 3600e3)
+  setInterval(() => document.visibilityState === 'visible' && checkAll(), 3600e3) // not in the background
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && checkGithubRelease().catch(() => {}))
 }

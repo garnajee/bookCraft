@@ -27,6 +27,11 @@ android {
         // Google Drive: reversed native client ID scheme (GOOGLE_NATIVE_CLIENT_ID environment variable).
         def googleId = (System.getenv("GOOGLE_NATIVE_CLIENT_ID") ?: "non-configure").replace(".apps.googleusercontent.com", "")
         manifestPlaceholders = [googleAuthScheme: "com.googleusercontent.apps." + googleId]
+        // Real phones are arm64-v8a / armeabi-v7a: x86 libs (emulators only) would add ~12 MB.
+        // ANDROID_ABIS (comma separated) overrides it, e.g. ANDROID_ABIS=x86_64 for an emulator build.
+        ndk { abiFilters(*(System.getenv("ANDROID_ABIS") ?: "arm64-v8a,armeabi-v7a").split(",")*.trim()) }
+        // The app is English/French only: drop the other languages shipped by the libraries.
+        resourceConfigurations += ['en', 'fr']
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -50,6 +55,8 @@ android {
         release {
             if (System.getenv("ANDROID_KEYSTORE_FILE")) signingConfig signingConfigs.release
             minifyEnabled true
+            shrinkResources true
+            debuggable false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

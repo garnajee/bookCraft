@@ -17,6 +17,12 @@ function detect() {
 export const lang = detect()
 if (typeof document !== 'undefined') document.documentElement.lang = lang.slice(0, 2)
 
+// Plural: the translation holds "singular|plural" (1 and 0 are singular in French); {0} is the count.
+export function txn(n, key, args) {
+  const parts = tx(key, args || [n]).split('|')
+  return parts.length < 2 ? parts[0] : (lang === 'fr-FR' ? n < 2 : n === 1) ? parts[0] : parts[1]
+}
+
 export function tx(key, args) {
   let s = DICTS[lang][key] ?? en[key] ?? key
   if (args) s = s.replace(/\{(\d+)\}/g, (m, i) => (args[i] ?? ''))

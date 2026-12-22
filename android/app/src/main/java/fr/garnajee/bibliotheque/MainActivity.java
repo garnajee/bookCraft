@@ -10,6 +10,8 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // Native WebDAV requests (Nextcloud without CORS headers).
         registerPlugin(DavHttpPlugin.class);
+        // Save files with the system file picker (exports, backups).
+        registerPlugin(FileSaverPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

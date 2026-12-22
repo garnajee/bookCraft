@@ -91,3 +91,5 @@ A JSON file holding just an array of books (or `{ "books": [...] }`) is also acc
 | JSON | the library’s books |
 | Attached ebooks | ZIP of the files |
 | Full backup | every library (see above) |
+
+In the Android app, every export opens the system "save as" window: you choose the folder and the file name, and a message confirms the result. Nothing is written without your choice, and no storage permission is needed.

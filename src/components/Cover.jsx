@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, memo } from 'react'
 import { olCoverByIsbn } from '../api/books'
 import { getCover, cachedCover, peekCover, warmCovers } from '../covers'
 import { tx } from '../i18n'
@@ -115,7 +115,8 @@ function CachedCover({ book, badge, badgeLeft, badgeOk, eager }) {
   )
 }
 
-export function BookTile({ book, onClick, badge, badgeLeft, badgeOk, direct }) {
+// onClick is ignored by the comparison (callers pass a new closure on every render): it only depends on the book.
+export const BookTile = memo(function BookTile({ book, onClick, badge, badgeLeft, badgeOk, direct }) {
   return (
     <div className="book" onClick={onClick} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onClick?.()}>
       <Cover book={book} badge={badge} badgeLeft={badgeLeft} badgeOk={badgeOk} direct={direct} />
@@ -123,7 +124,7 @@ export function BookTile({ book, onClick, badge, badgeLeft, badgeOk, direct }) {
       <div className="book-author">{(book.authors || []).join(', ')}</div>
     </div>
   )
-}
+}, (a, b) => a.book === b.book && a.badge === b.badge && a.badgeLeft === b.badgeLeft && a.badgeOk === b.badgeOk && a.direct === b.direct)
 
 export function SkeletonGrid({ count = 9, label }) {
   return (
