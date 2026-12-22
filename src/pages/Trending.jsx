@@ -3,15 +3,23 @@ import { useNavigate } from 'react-router-dom'
 import { Page, Sheet, Empty, Row, Bell, useToast } from '../components/Ui'
 import Icon from '../components/Icon'
 import Cover, { BookTile, SkeletonGrid } from '../components/Cover'
-import { lookupIsbn, gbDown } from '../api/books'
+import { lookupIsbn, gbDown, usesGoogle } from '../api/books'
 import { getCached, isFresh, refresh, loadMore, prefetch, MAX_PAGES } from '../trendingStore'
 import { useCurrentLibrary, addBooks, db, useLive } from '../db'
 import { feedback } from '../platform'
 import { useOnline } from '../components/OfflineBanner'
 import { DRAFT_KEY } from './BookEdit'
-import { tx } from '../i18n'
+import { tx, lang as appLang } from '../i18n'
 
 const PERIODS = [['daily', tx("Today")], ['weekly', tx("This week")], ['monthly', tx("This month")], ['yearly', tx("This year")]]
+const LANGS = [['fr', 'Français'], ['en', 'English'], ['es', 'Español'], ['de', 'Deutsch'], ['it', 'Italiano'], ['', tx("All languages")]]
+const LANG_KEY = 'biblio.trendlang'
+// Chosen language of the lists (remembered); by default the language of the app.
+const initialLang = () => {
+  try { const v = localStorage.getItem(LANG_KEY); if (v !== null && LANGS.some(([k]) => k === v)) return v } catch { /* default */ }
+  const a = appLang.slice(0, 2)
+  return LANGS.some(([k]) => k === a) ? a : 'en'
+}
 const SUBJECTS = [
   ['fiction', tx("Fiction")], ['thriller', tx("Thrillers")], ['science fiction', tx('Science-fiction')], ['fantasy', tx("Fantasy")],
   ['comics', tx('Comics & manga')], ['juvenile fiction', tx("Children")], ['history', tx("History")], ['biography', tx("Biographies")],
@@ -25,7 +33,8 @@ export default function Trending() {
   const [tab, setTab] = useState('trending')
   const [period, setPeriod] = useState('daily')
   const [subject, setSubject] = useState('fiction')
-  const [lang, setLang] = useState('fr')
+  const [lang, setLangState] = useState(initialLang)
+  const setLang = (v) => { setLangState(v); try { localStorage.setItem(LANG_KEY, v) } catch { /* not remembered */ } }
   const [items, setItems] = useState(null)
   const [error, setError] = useState('')
   const [sel, setSel] = useState(null)
@@ -38,8 +47,8 @@ export default function Trending() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [slow, setSlow] = useState(false)
   const online = useOnline()
-  const gbOut = tab !== 'trending' && gbDown()
-  const key = tab === 'trending' ? `ol:${period}` : `gb:${tab}:${subject}:${lang}`
+  const gbOut = tab !== 'trending' && usesGoogle(lang) && gbDown()
+  const key = tab === 'trending' ? `ol:${period}:${lang}` : `gb:${tab}:${subject}:${lang}`
   useEffect(() => {
     setSlow(false)
     if (items !== null) return
@@ -60,7 +69,7 @@ export default function Trending() {
       show(v)
       if (v.page < 2 && v.more) loadMore(key).then((n) => live && n && show(n)).catch(() => {})
       // The other lists of this tab are prepared quietly.
-      prefetch(tab === 'trending' ? PERIODS.map(([k]) => `ol:${k}`) : SUBJECTS.slice(0, 3).map(([k]) => `gb:${tab}:${k}:${lang}`))
+      prefetch(tab === 'trending' ? PERIODS.map(([k]) => `ol:${k}:${lang}`) : SUBJECTS.slice(0, 3).map(([k]) => `gb:${tab}:${k}:${lang}`))
     }
     if (isFresh(cached)) after(cached)
     else if (navigator.onLine) refresh(key).then(after).catch((e) => { if (live && !cached) { setError(/^HTTP/.test(e.message) ? '' : e.message); setItems([]) } })
@@ -100,23 +109,26 @@ export default function Trending() {
   }
 
   return (
-    <Page title={tx("Trending books")} sub={tab === 'trending' ? tx("Most viewed on Open Library") : tx("Google Books selection")} actions={<><span className="spacer" /><Bell /></>}>
+    <Page title={tx("Trending books")} sub={tab === 'trending' || !usesGoogle(lang) ? tx("Most viewed on Open Library") : tx("Google Books selection")} actions={<><span className="spacer" /><Bell /></>}>
       <div className="tabs">
         {[['trending', tx("Trending")], ['new', tx("New releases")], ['popular', tx("By genre")]].map(([k, l]) => (
           <button key={k} className={`tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
+      <div className="chips trend-langs" role="group" aria-label={tx("Language")}>
+        <Icon name="globe" size={16} />
+        {LANGS.map(([k, l]) => <button key={k} className={`chip${lang === k ? ' on' : ''}`} onClick={() => setLang(k)}>{l}</button>)}
+      </div>
       <div className="chips">
         {tab === 'trending'
           ? PERIODS.map(([k, l]) => <button key={k} className={`chip${period === k ? ' on' : ''}`} onClick={() => setPeriod(k)}>{l}</button>)
           : <>
-            <button className="chip" onClick={() => setLang(lang === 'fr' ? '' : 'fr')}><Icon name="globe" size={16} />{lang === 'fr' ? tx("French") : tx("All languages")}</button>
             {SUBJECTS.map(([k, l]) => <button key={k} className={`chip${subject === k ? ' on' : ''}`} onClick={() => setSubject(k)}>{l}</button>)}
           </>}
       </div>
 
       {items === null ? (
-        <SkeletonGrid count={12} label={slow ? tx("{0} is slow to respond, still trying…", [tab === 'trending' ? 'Open Library' : 'Google Books']) : tab === 'trending' || gbOut ? tx("Looking for trending books…") : tx("Searching Google Books…")} />
+        <SkeletonGrid count={12} label={slow ? tx("{0} is slow to respond, still trying…", [tab === 'trending' || !usesGoogle(lang) || gbOut ? 'Open Library' : 'Google Books']) : tab === 'trending' || gbOut || !usesGoogle(lang) ? tx("Looking for trending books…") : tx("Searching Google Books…")} />
       ) : items.length === 0 ? (
         <Empty icon="trending" title={navigator.onLine ? tx("Nothing to show") : tx("Offline")} text={navigator.onLine ? (error || tx("Try again later.")) : tx("Trending books will show when the connection is back.")} />
       ) : (

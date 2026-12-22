@@ -116,15 +116,17 @@ function CachedCover({ book, badge, badgeLeft, badgeOk, eager }) {
 }
 
 // onClick is ignored by the comparison (callers pass a new closure on every render): it only depends on the book.
-export const BookTile = memo(function BookTile({ book, onClick, badge, badgeLeft, badgeOk, direct }) {
+// selected (boolean, library selection mode): the check mark is always rendered and shown by CSS.
+export const BookTile = memo(function BookTile({ book, onClick, badge, badgeLeft, badgeOk, direct, selected }) {
   return (
-    <div className="book" onClick={onClick} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onClick?.()}>
+    <div className={`book${selected ? ' selected' : ''}`} data-id={book.id} onClick={onClick} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onClick?.()}>
       <Cover book={book} badge={badge} badgeLeft={badgeLeft} badgeOk={badgeOk} direct={direct} />
       <div className="book-title">{book.title || tx("Untitled")}</div>
       <div className="book-author">{(book.authors || []).join(', ')}</div>
+      <span className="sel-mark" aria-hidden="true" />
     </div>
   )
-}, (a, b) => a.book === b.book && a.badge === b.badge && a.badgeLeft === b.badgeLeft && a.badgeOk === b.badgeOk && a.direct === b.direct)
+}, (a, b) => a.book === b.book && a.selected === b.selected && a.badge === b.badge && a.badgeLeft === b.badgeLeft && a.badgeOk === b.badgeOk && a.direct === b.direct)
 
 export function SkeletonGrid({ count = 9, label }) {
   return (

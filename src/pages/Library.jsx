@@ -10,6 +10,11 @@ import { PROVIDER_INFO } from '../sync/providers'
 import PullToRefresh from '../components/PullToRefresh'
 import UpdateBanner from '../components/UpdateBanner'
 import { tx, txn } from '../i18n'
+import { pushBackHandler } from '../platform'
+import { hapticTick, setReadMany, deleteMany, shelveMany, shelfKey } from '../libraryActions'
+
+const LONG_PRESS_MS = 450
+const MOVE_TOLERANCE = 10
 
 const GROUPS = [
   ['none', tx("No grouping")], ['author', tx("Author")], ['series', tx("Series")], ['genre', tx("Genre")],
@@ -51,9 +56,12 @@ export default function Library() {
   useEffect(() => { saveSettings({ view, group, sort }) }, [view, group, sort])
 
   const shelves = useMemo(() => {
-    const s = new Set(lib?.shelves || [])
-    for (const b of books || []) for (const x of b.shelves || []) s.add(x)
-    return [...s]
+    // One chip per shelf, even if it is stored in both languages ("To read" / "À lire").
+    const m = new Map()
+    const add = (x) => { const k = shelfKey(x); if (!m.has(k)) m.set(k, ['To read', 'Favourites'].includes(k) ? tx(k) : x) }
+    for (const x of lib?.shelves || []) add(x)
+    for (const b of books || []) for (const x of b.shelves || []) add(x)
+    return [...m.entries()].map(([key, label]) => ({ key, label }))
   }, [books, lib])
 
   const shown = useMemo(() => {
@@ -65,7 +73,7 @@ export default function Library() {
     else if (filter === 'loaned') list = list.filter((b) => b.loanedTo)
     else if (filter === 'ebook') list = list.filter((b) => b.hasEbook)
     else if (filter === 'signed') list = list.filter((b) => b.signed)
-    else if (filter.startsWith('shelf:')) list = list.filter((b) => (b.shelves || []).includes(filter.slice(6)))
+    else if (filter.startsWith('shelf:')) list = list.filter((b) => (b.shelves || []).some((x) => shelfKey(x) === filter.slice(6)))
     const cmp = {
       added: (a, b) => (b.addedAt || 0) - (a.addedAt || 0),
       title: (a, b) => collator.compare(a.title, b.title),
@@ -111,6 +119,86 @@ export default function Library() {
     } catch (e) { toast(e.message) }
   }
 
+  // ---- Selection mode (long press) ----
+  const [sel, setSel] = useState(() => new Set())
+  const [confirmDel, setConfirmDel] = useState(false)
+  const [shelfSheet, setShelfSheet] = useState(false)
+  const selecting = sel.size > 0
+  const live = useRef({})
+  live.current = { selecting, navigate, books }
+  const clearSel = () => setSel((s) => (s.size ? new Set() : s))
+  useEffect(clearSel, [lib?.id])
+  // Books hidden by a filter or a search leave the selection.
+  useEffect(() => {
+    setSel((s) => {
+      if (!s.size) return s
+      const ids = new Set(shown.map((b) => b.id))
+      const next = new Set([...s].filter((id) => ids.has(id)))
+      return next.size === s.size ? s : next
+    })
+  }, [shown])
+  useEffect(() => {
+    if (!selecting) return
+    return pushBackHandler(() => { setConfirmDel(false); setShelfSheet(false); setSel(new Set()) })
+  }, [selecting])
+
+  const press = useRef(null)
+  const suppressUntil = useRef(0)
+  const cancelPress = () => { if (press.current) { clearTimeout(press.current.t); window.removeEventListener('scroll', cancelPress, true); press.current = null } }
+  useEffect(() => cancelPress, [])
+  const toggleId = (id) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+  const idOf = (e) => e.target.closest?.('[data-id]')?.dataset.id
+  // One set of handlers on the books container (event delegation): tiles stay memoised.
+  const gesture = {
+    onPointerDown: (e) => {
+      cancelPress()
+      if (e.button > 0 || e.isPrimary === false) return
+      const id = idOf(e)
+      if (!id) return
+      const t = setTimeout(() => {
+        press.current = null
+        window.removeEventListener('scroll', cancelPress, true)
+        suppressUntil.current = Date.now() + 800
+        hapticTick()
+        setSel((s) => (s.has(id) ? s : new Set(s).add(id)))
+      }, LONG_PRESS_MS)
+      press.current = { t, x: e.clientX, y: e.clientY }
+      window.addEventListener('scroll', cancelPress, true)
+    },
+    onPointerMove: (e) => {
+      const p = press.current
+      if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > MOVE_TOLERANCE) cancelPress()
+    },
+    onPointerUp: cancelPress,
+    onPointerCancel: cancelPress,
+    onPointerLeave: cancelPress,
+    onContextMenu: (e) => { if (idOf(e)) e.preventDefault() },
+    onClick: (e) => {
+      const id = idOf(e)
+      if (!id) return
+      if (Date.now() < suppressUntil.current) { suppressUntil.current = 0; e.preventDefault(); return }
+      if (live.current.selecting) toggleId(id)
+      else live.current.navigate(`/book?id=${id}`)
+    },
+    onKeyDown: (e) => {
+      if (e.key === 'Enter' && e.target.classList?.contains('book')) { const id = idOf(e); if (id) live.current.selecting ? toggleId(id) : live.current.navigate(`/book?id=${id}`) }
+    },
+  }
+
+  const selIds = [...sel]
+  const allSelected = selecting && shown.length > 0 && sel.size === shown.length
+  const afterAction = (msg) => { setSel(new Set()); setConfirmDel(false); setShelfSheet(false); toast(msg) }
+  const markRead = async (read) => { const n = selIds.length; await setReadMany(lib.id, selIds, read); afterAction(txn(n, read ? '{0} book marked as read|{0} books marked as read' : '{0} book marked as unread|{0} books marked as unread')) }
+  const removeSel = async () => { const n = selIds.length; await deleteMany(lib.id, selIds); afterAction(txn(n, '{0} book deleted|{0} books deleted')) }
+  const selBooks = (books || []).filter((b) => sel.has(b.id))
+  const toggleShelf = async (name) => {
+    const k = shelfKey(name)
+    const all = selBooks.length > 0 && selBooks.every((b) => (b.shelves || []).some((x) => shelfKey(x) === k))
+    await shelveMany(lib.id, selIds, name, (x) => shelfKey(x) === k, !all)
+    setShelfSheet(false)
+    toast(all ? tx("Removed from shelf “{0}”", [name]) : tx("Added to shelf “{0}”", [name]))
+  }
+
   // Progressive display: the first books right away, the rest while scrolling.
   const [limit, setLimit] = useState(60)
   useEffect(() => setLimit(60), [lib?.id, filter, dq, group, sort])
@@ -140,11 +228,10 @@ export default function Library() {
   if (lib.role === 'follower') subParts.push(tx("shared with me"))
   if (lib.sync) subParts.push(sync.state === 'syncing' ? tx("syncing…") : sync.state === 'error' || sync.state === 'auth' ? tx("sync error") : tx('synced {0}', [timeAgo(lib.sync.lastSync)]))
 
-  const open = (b) => navigate(`/book?id=${b.id}`)
   const renderBooks = (list) => view === 'list' ? (
     <div className="card">
       {list.map((b) => (
-        <button key={b.id} className="row" onClick={() => open(b)}>
+        <button key={b.id} data-id={b.id} className={`row${sel.has(b.id) ? ' selected' : ''}`}>
           <div className="list-cover"><Cover book={b} /></div>
           <div className="row-body">
             <div className="row-title">{b.title}</div>
@@ -157,7 +244,7 @@ export default function Library() {
   ) : (
     <div className={`grid${view === 'large' ? ' large' : ''}`}>
       {list.map((b) => (
-        <BookTile key={b.id} book={b} onClick={() => open(b)}
+        <BookTile key={b.id} book={b} selected={sel.has(b.id)}
           badge={b.loanedTo ? tx("On loan") : myData(b).read ? tx("Read") : null} badgeOk={!b.loanedTo && myData(b).read}
           badgeLeft={b.series && b.seriesNumber ? `#${b.seriesNumber}` : null} />
       ))}
@@ -199,7 +286,7 @@ export default function Library() {
 
       {count > 0 && (
         <div className="chips">
-          {[['all', tx("All")], ['unread', tx("To read")], ['read', tx("Read")], ['loaned', tx("On loan")], ['ebook', tx("Ebooks")], ['signed', tx("Signed")], ...shelves.map((s) => [`shelf:${s}`, s])].map(([k, l]) => (
+          {[['all', tx("All")], ['unread', tx("Unread")], ['read', tx("Read")], ['loaned', tx("On loan")], ['ebook', tx("Ebooks")], ['signed', tx("Signed")], ...shelves.map((s) => [`shelf:${s.key}`, s.label])].map(([k, l]) => (
             <button key={k} className={`chip${filter === k ? ' on' : ''}`} onClick={() => setFilter(k)}>{l}</button>
           ))}
         </div>
@@ -214,7 +301,7 @@ export default function Library() {
       ) : shown.length === 0 ? (
         <Empty icon="search" title={tx("No matching book")} />
       ) : (
-        <>
+        <div className={`lib-books${selecting ? ' selecting' : ''}`} {...gesture}>
           {visibleGroups.map(([name, list, total]) => (
             <section key={name || 'all'}>
               {name && <div className="group-title">{name} <span>{total}</span></div>}
@@ -222,12 +309,41 @@ export default function Library() {
             </section>
           ))}
           {limit < totalShown && <div ref={sentinel} className="more-sentinel" />}
+        </div>
+      )}
+
+      {!readOnly && !selecting && (
+        <button className="fab" onClick={() => navigate('/add')}><Icon name="plus" /> {tx("Add")}</button>
+      )}
+
+      {selecting && (
+        <>
+          <div className="sel-top">
+            <button className="icon-btn" aria-label={tx("Close")} onClick={() => setSel(new Set())}><Icon name="close" /></button>
+            <div className="sel-count">{txn(sel.size, '{0} selected|{0} selected')}</div>
+            <button className="btn text" onClick={() => setSel(allSelected ? new Set() : new Set(shown.map((b) => b.id)))}>{allSelected ? tx("Select none") : tx("Select all")}</button>
+          </div>
+          <div className="sel-bar">
+            <button onClick={() => markRead(true)}><Icon name="check" />{tx("Read")}</button>
+            <button onClick={() => markRead(false)}><Icon name="book" />{tx("Unread")}</button>
+            {!readOnly && <button onClick={() => setShelfSheet(true)}><Icon name="folder" />{tx("Shelf")}</button>}
+            {!readOnly && <button className="danger" onClick={() => setConfirmDel(true)}><Icon name="trash" />{tx("Delete")}</button>}
+          </div>
         </>
       )}
 
-      {!readOnly && (
-        <button className="fab" onClick={() => navigate('/add')}><Icon name="plus" /> {tx("Add")}</button>
-      )}
+      <Sheet open={confirmDel} onClose={() => setConfirmDel(false)} title={txn(sel.size, 'Delete this book?|Delete {0} books?')}
+        actions={<><button className="btn text" onClick={() => setConfirmDel(false)}>{tx("Cancel")}</button><button className="btn text danger" onClick={removeSel}>{tx("Delete")}</button></>}>
+        <div className="hint">{txn(sel.size, 'It will be removed from the library|They will be removed from the library')}{lib.sync ? tx(" and from all synced devices") : ''}.</div>
+      </Sheet>
+
+      <Sheet open={shelfSheet} onClose={() => setShelfSheet(false)} title={tx("Shelf")}>
+        {shelves.length === 0 && <div className="hint">{tx("No shelf yet. Create one by editing a book.")}</div>}
+        {shelves.map((s) => {
+          const all = selBooks.length > 0 && selBooks.every((b) => (b.shelves || []).some((x) => shelfKey(x) === s.key))
+          return <Row key={s.key} icon="folder" color="#8e8e93" title={s.label} end={all ? <Icon name="check" /> : ''} onClick={() => toggleShelf(s.label)} />
+        })}
+      </Sheet>
 
       <Sheet open={libSheet} onClose={() => setLibSheet(false)} title={tx("Libraries")}>
         {libs.map((l) => (

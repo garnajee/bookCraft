@@ -361,16 +361,34 @@ export default function Settings() {
 
       <Sheet open={keys} onClose={() => setKeys(false)} title={tx("Developer options")}
         actions={<><button className="btn text" onClick={() => setKeys(false)}>{tx("Cancel")}</button><button className="btn text" onClick={() => { saveSettings(k); setKeys(false); toast(tx("Saved")) }}>{tx("Save")}</button></>}>
-        <div style={{ padding: '0 8px' }}>
-          <Field label={tx("Google Books API key (overrides the built-in key)")} value={k.googleBooksKey} onChange={(v) => setK({ ...k, googleBooksKey: v })} />
-          <Field label={tx("OneDrive: application (client) ID")} value={k.onedriveClientId} onChange={(v) => setK({ ...k, onedriveClientId: v })} placeholder="xxxxxxxx-xxxx-…" />
-          <Field label={tx("Google Drive: OAuth client ID")} value={k.googleClientId} onChange={(v) => setK({ ...k, googleClientId: v })} placeholder="….apps.googleusercontent.com" />
-          <Field label={tx("Google Picker: API key (if different)")} value={k.googlePickerKey} onChange={(v) => setK({ ...k, googlePickerKey: v })} />
-          <Field label={tx("Dropbox : App key")} value={k.dropboxAppKey} onChange={(v) => setK({ ...k, dropboxAppKey: v })} />
-          <Field label={tx("Google Drive in the Android app: native client ID (iOS type)")} value={k.googleNativeClientId} onChange={(v) => setK({ ...k, googleNativeClientId: v })} />
-          <Field label={tx("Documentation address (GitHub repository)")} value={k.docsUrl} onChange={(v) => setK({ ...k, docsUrl: v })} placeholder="https://github.com/…/blob/main" />
-          <Field label={tx("GitHub repository (account/repo): new versions and messages")} value={k.githubRepo} onChange={(v) => setK({ ...k, githubRepo: v.trim() })} placeholder={cfg('githubRepo') || 'account/repo'} />
-          <Field label={tx("Notification feed (JSON)")} value={k.notificationsUrl} onChange={(v) => setK({ ...k, notificationsUrl: v })} placeholder="/notifications.json" />
+        <div className="dev-opts">
+          <Label>{tx("Google Books")}</Label>
+          <div className="dev-group"><div className="hint">{tx("Book search and metadata.")}</div>
+            <Field label={tx("Google Books API key (overrides the built-in key)")} value={k.googleBooksKey} onChange={(v) => setK({ ...k, googleBooksKey: v })} />
+          </div>
+          <Label>{tx("OneDrive")}</Label>
+          <div className="dev-group"><div className="hint">{tx("Sync through Microsoft OneDrive.")}</div>
+            <Field label={tx("OneDrive: application (client) ID")} value={k.onedriveClientId} onChange={(v) => setK({ ...k, onedriveClientId: v })} placeholder="xxxxxxxx-xxxx-…" />
+          </div>
+          <Label>{tx("Google Drive")}</Label>
+          <div className="dev-group"><div className="hint">{tx("Sync through Google Drive (web and Android).")}</div>
+            <Field label={tx("Google Drive: OAuth client ID")} value={k.googleClientId} onChange={(v) => setK({ ...k, googleClientId: v })} placeholder="….apps.googleusercontent.com" />
+            <Field label={tx("Google Picker: API key (if different)")} value={k.googlePickerKey} onChange={(v) => setK({ ...k, googlePickerKey: v })} />
+            <Field label={tx("Google Drive in the Android app: native client ID (iOS type)")} value={k.googleNativeClientId} onChange={(v) => setK({ ...k, googleNativeClientId: v })} />
+          </div>
+          <Label>{tx("Dropbox")}</Label>
+          <div className="dev-group"><div className="hint">{tx("Sync through Dropbox.")}</div>
+            <Field label={tx("Dropbox : App key")} value={k.dropboxAppKey} onChange={(v) => setK({ ...k, dropboxAppKey: v })} />
+          </div>
+          <Label>{tx("GitHub and updates")}</Label>
+          <div className="dev-group"><div className="hint">{tx("Where new versions and the documentation come from.")}</div>
+            <Field label={tx("GitHub repository (account/repo): new versions and messages")} value={k.githubRepo} onChange={(v) => setK({ ...k, githubRepo: v.trim() })} placeholder={cfg('githubRepo') || 'account/repo'} />
+            <Field label={tx("Documentation address (GitHub repository)")} value={k.docsUrl} onChange={(v) => setK({ ...k, docsUrl: v })} placeholder="https://github.com/…/blob/main" />
+          </div>
+          <Label>{tx("Notifications")}</Label>
+          <div className="dev-group"><div className="hint">{tx("Message feed shown in the app.")}</div>
+            <Field label={tx("Notification feed (JSON)")} value={k.notificationsUrl} onChange={(v) => setK({ ...k, notificationsUrl: v })} placeholder="/notifications.json" />
+          </div>
         </div>
         <div className="hint" style={{ paddingTop: 10 }}>
           {tx("These settings are normally built into the app by the publisher (.env file at build time, or docker-compose): users have nothing to enter. Here they are used to test or override these values on this device. See docs/publisher.md.")}

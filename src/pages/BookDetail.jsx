@@ -9,6 +9,13 @@ import LoanSheet from '../components/LoanSheet'
 import { download } from '../io/formats'
 import { tx, txn } from '../i18n'
 
+// Google Books page: by ISBN, else the Google volume id when the record came from Google, else a book search.
+export function googleBooksUrl(book) {
+  if (book.isbn) return `https://books.google.com/books?vid=ISBN${encodeURIComponent(book.isbn)}`
+  if (book.source === 'google' && book.sourceId) return `https://books.google.com/books?id=${encodeURIComponent(book.sourceId)}`
+  return `https://www.google.com/search?tbm=bks&q=${encodeURIComponent([book.title, book.authors?.[0]].filter(Boolean).join(' '))}`
+}
+
 export default function BookDetail() {
   const [params] = useSearchParams()
   const id = params.get('id')
@@ -95,19 +102,19 @@ export default function BookDetail() {
       {info.length > 0 && (
         <>
           <Label>{tx("Details")}</Label>
-          <Card>{info.map(([k, v]) => <Row key={k} title={String(v)} sub={k} />)}</Card>
+          <div className="info-list"><Card>{info.map(([k, v]) => <Row key={k} title={String(v)} sub={k} />)}</Card></div>
         </>
       )}
 
       {(book.shelves?.length > 0 || book.notes || book.anthology?.length > 0 || mine.readStart) && (
         <>
           <Label>{tx("Personal")}</Label>
-          <Card>
+          <div className="info-list"><Card>
             {book.shelves?.length > 0 && <Row title={book.shelves.join(', ')} sub={tx("Shelves")} />}
             {mine.readStart && <Row title={`${mine.readStart}${mine.readEnd ? ` → ${mine.readEnd}` : ''}`} sub={tx("My reading")} />}
             {book.notes && <Row title={<span className="desc">{book.notes}</span>} sub={tx("Notes")} />}
             {book.anthology?.length > 0 && <Row title={book.anthology.join(' · ')} sub={tx("Contents (anthology)")} />}
-          </Card>
+          </Card></div>
         </>
       )}
 
@@ -136,6 +143,7 @@ export default function BookDetail() {
       <Sheet open={more} onClose={() => setMore(false)}>
         <Row icon="search" color="#3e7bfa" title={tx("Find other books by this author")} onClick={() => navigate(`/add?mode=search&q=${encodeURIComponent('inauthor:' + (book.authors?.[0] || ''))}`)} />
         {book.series && <Row icon="library" color="#9b51e0" title={tx("Complete the series")} onClick={() => navigate(`/add?mode=search&q=${encodeURIComponent(book.series)}`)} />}
+        <Row icon="globe" color="#3e7bfa" title={tx("View on Google Books")} onClick={() => window.open(googleBooksUrl(book), '_blank', 'noopener')} />
         {book.isbn && <Row icon="globe" color="#24a148" title={tx("View on Open Library")} onClick={() => window.open(`https://openlibrary.org/isbn/${book.isbn}`, '_blank')} />}
       </Sheet>
 

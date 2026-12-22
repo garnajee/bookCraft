@@ -204,44 +204,60 @@ export async function searchBooks(q, { lang } = {}) {
   })
 }
 
-export function fromOpenLibraryDoc(d) {
-  const isbn = (d.isbn || []).find((i) => i.length === 13) || (d.isbn || [])[0] || d.availability?.isbn || d.editions?.docs?.[0]?.availability?.isbn || ''
-  const covers = [d.cover_i ? olCoverById(d.cover_i) : '', isbn ? olCoverByIsbn(isbn) : ''].filter(Boolean)
+export function fromOpenLibraryDoc(d, lang3 = '') {
+  // With a language filter the matching edition carries the title, ISBN and cover of that language.
+  const ed = lang3 ? (d.editions?.docs || []).find((e) => (e.language || []).includes(lang3)) : null
+  const isbns = ed ? ed.isbn || [] : d.isbn || []
+  const isbn = isbns.find((i) => i.length === 13) || isbns[0] || (ed ? '' : d.availability?.isbn || d.editions?.docs?.[0]?.availability?.isbn) || ''
+  const covers = [ed?.cover_i ? olCoverById(ed.cover_i) : '', isbn ? olCoverByIsbn(isbn) : '', d.cover_i ? olCoverById(d.cover_i) : ''].filter(Boolean)
   return clean({
-    title: d.title, authors: d.author_name || [], publishedDate: d.first_publish_year,
-    publisher: (d.publisher || [])[0], pages: d.number_of_pages_median,
+    title: ed?.title || d.title, authors: d.author_name || [], publishedDate: d.first_publish_year,
+    publisher: ed?.publisher?.[0] || (d.publisher || [])[0], pages: d.number_of_pages_median,
+    language: lang3 ? { fre: 'fr', eng: 'en', spa: 'es', ger: 'de', ita: 'it' }[lang3] : '',
     isbn, cover: covers[0], covers, source: 'openlibrary', sourceId: d.key,
   })
 }
 
 // --- Trending (paginated to load while scrolling) ---
-export async function openLibraryTrending(period = 'daily', page = 1, limit = 12) {
-  const j = await getJson(`https://openlibrary.org/trending/${period}.json?limit=${limit}&page=${page}`)
-  return (j.works || []).map(fromOpenLibraryDoc).filter(Boolean)
+// Language of the lists: 2-letter code ('' = all languages). Open Library filters on its 3-letter code.
+const OL_LANG = { fr: 'fre', en: 'eng', es: 'spa', de: 'ger', it: 'ita' }
+export const TREND_LANGS = Object.keys(OL_LANG)
+// Google's langRestrict is only a hint (a French query still returns mostly English books), so Google lists are
+// used for English / all languages only; every other language comes from Open Library, whose language filter is exact.
+export const usesGoogle = (lang) => !lang || lang === 'en'
+const OL_FIELDS = 'key,title,author_name,first_publish_year,isbn,cover_i,publisher,number_of_pages_median,language,editions'
+const OL_ED_FIELDS = 'key,title,language,cover_i,isbn,publisher'
+// Search sort used for each period when a language is chosen (/trending/*.json has no language filter).
+const OL_SORT = { daily: 'trending_score_hourly_sum', weekly: 'currently_reading', monthly: 'want_to_read', yearly: 'already_read' }
+const olSearch = async (q, sort, lang, page, limit) => {
+  const u = `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&sort=${sort}&limit=${limit}&page=${page}&fields=${OL_FIELDS}&editions.fields=${OL_ED_FIELDS}`
+  const j = await getJson(u)
+  return (j.docs || []).map((d) => fromOpenLibraryDoc(d, OL_LANG[lang])).filter(Boolean)
 }
-export async function googleBooksList(subject, order = 'newest', lang = '', page = 1, limit = 12) {
+const sameLang = (b, lang) => !lang || (b.language || '').slice(0, 2) === lang
+
+export async function openLibraryTrending(period = 'daily', page = 1, lang = '', limit = 12) {
+  if (OL_LANG[lang] && lang !== 'en') return olSearch(`language:${OL_LANG[lang]}`, OL_SORT[period] || OL_SORT.daily, lang, page, limit)
+  const j = await getJson(`https://openlibrary.org/trending/${period}.json?limit=${limit}&page=${page}`)
+  // English: the real trending list, keeping the works that exist in English (the work's language list).
+  return (j.works || []).filter((d) => !lang || (d.language || []).includes('eng')).map((d) => fromOpenLibraryDoc(d)).filter(Boolean)
+}
+export async function googleBooksList(subject, order = 'newest', lang = '', page = 1, limit = 20) {
   const q = subject ? `subject:${subject}` : 'fiction'
   const j = await gbJson(`${GB}?q=${encodeURIComponent(q)}&orderBy=${order}&maxResults=${limit}&startIndex=${(page - 1) * limit}&printType=books&fields=${encodeURIComponent(GB_FIELDS)}${lang ? `&langRestrict=${lang}` : ''}`)
-  return (j.items || []).map(fromGoogle).filter((b) => b?.cover)
+  return (j.items || []).map(fromGoogle).filter((b) => b?.cover && sameLang(b, lang))
 }
 
-// Fallbacks for the Google lists (no key, quota reached): Open Library, same shape.
-const OL_LANG = { fr: 'fre', en: 'eng', es: 'spa', de: 'ger', it: 'ita' }
+// Fallbacks for the Google lists (no key, quota reached) and the only source for non-English languages.
 export async function openLibraryNew(lang = '', page = 1, limit = 12) {
   const y = new Date().getFullYear()
   const q = `first_publish_year:[${y - 1} TO ${y}]${OL_LANG[lang] ? ` language:${OL_LANG[lang]}` : ''}`
-  const j = await getJson(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&sort=new&limit=${limit}&page=${page}&fields=key,title,author_name,first_publish_year,isbn,cover_i,publisher,number_of_pages_median`)
-  return (j.docs || []).map(fromOpenLibraryDoc).filter((b) => b?.cover)
+  return (await olSearch(q, 'readinglog', lang, page, limit)).filter((b) => b.cover)
 }
 export async function openLibrarySubject(subject, lang = '', page = 1, limit = 12) {
   const sub = (subject || 'fiction').toLowerCase()
-  if (!OL_LANG[lang]) {
-    const j = await getJson(`https://openlibrary.org/subjects/${encodeURIComponent(sub.replace(/\s+/g, '_'))}.json?limit=${limit}&offset=${(page - 1) * limit}`)
-    return (j.works || []).map((w) => fromOpenLibraryDoc({ key: w.key, title: w.title, author_name: (w.authors || []).map((a) => a.name), first_publish_year: w.first_publish_year, cover_i: w.cover_id })).filter((b) => b?.cover)
-  }
-  const q = `subject:"${sub}" language:${OL_LANG[lang]}`
-  const j = await getJson(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=${limit}&page=${page}&fields=key,title,author_name,first_publish_year,isbn,cover_i,publisher,number_of_pages_median`)
-  return (j.docs || []).map(fromOpenLibraryDoc).filter((b) => b?.cover)
+  const q = `subject:"${sub}"${OL_LANG[lang] ? ` language:${OL_LANG[lang]}` : ''}`
+  return (await olSearch(q, 'readinglog', lang, page, limit)).filter((b) => b.cover)
 }
 
 // After a fast add: full background check (missing fields, cover that really displays).

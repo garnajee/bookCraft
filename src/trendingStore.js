@@ -1,6 +1,6 @@
 // Trending lists: small pages (12 books), kept on the device so the page shows instantly,
 // refreshed in the background, and prefetched before the person even opens the tab.
-import { openLibraryTrending, googleBooksList, openLibraryNew, openLibrarySubject, gbDown } from './api/books'
+import { openLibraryTrending, googleBooksList, openLibraryNew, openLibrarySubject, gbDown, usesGoogle } from './api/books'
 import { warmCovers } from './covers'
 
 const LS = 'biblio.trending.'
@@ -10,13 +10,14 @@ export const MAX_PAGES = 8
 const mem = {}
 const inflight = {}
 
-// key: "ol:<period>" or "gb:<new|popular>:<subject>:<lang>"
+// key: "ol:<period>:<lang>" or "gb:<new|popular>:<subject>:<lang>" (lang = fr, en… or empty for all languages):
+// a language never shares a cache entry with another one.
 export function fetchPage(key, page) {
   const [src, a, b, c] = key.split(':')
-  if (src === 'ol') return openLibraryTrending(a, page)
+  if (src === 'ol') return openLibraryTrending(a, page, b)
   const isNew = a === 'new'
   const fallback = () => (isNew ? openLibraryNew(c, page) : openLibrarySubject(b, c, page))
-  if (gbDown()) return fallback() // no key / back-off: no doomed Google request
+  if (!usesGoogle(c) || gbDown()) return fallback() // exact language filter / no key / back-off: no doomed Google request
   return googleBooksList(b, isNew ? 'newest' : 'relevance', c, page).catch((e) => { if (e.gbDown) return fallback(); throw e })
 }
 
@@ -84,7 +85,7 @@ export function prefetch(keys) {
     pruneOld()
     for (const k of keys) {
       if (!navigator.onLine) return
-      if (k.startsWith('gb:') && gbDown()) continue // fallback lists load on demand only
+      if (k.startsWith('gb:') && gbDown() && usesGoogle(k.split(':')[3])) continue // fallback lists load on demand only
       if (isFresh(getCached(k))) continue
       try {
         const v = await refresh(k)

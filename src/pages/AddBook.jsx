@@ -13,7 +13,7 @@ import { tx } from '../i18n'
 
 export default function AddBook() {
   const [params, setParams] = useSearchParams()
-  const mode = params.get('mode') || 'scan'
+  const mode = params.get('mode') || 'menu' // no mode: choice menu (the camera only starts on 'scan')
   const navigate = useNavigate()
   const toast = useToast()
   const { lib } = useCurrentLibrary()
@@ -33,7 +33,7 @@ export default function AddBook() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (mode === 'search' && params.get('q')) runSearch(params.get('q')) }, [])
 
-  const setMode = (m) => { setResults(null); setParams({ mode: m }, { replace: true }) }
+  const setMode = (m) => { setResults(null); setParams(m === 'menu' ? {} : { mode: m }, { replace: true }) }
 
   const addOne = async (book) => {
     if (book.isbn && existing.has(book.isbn) && !confirm(tx("This book is already in the library. Add it anyway?"))) return
@@ -93,8 +93,33 @@ export default function AddBook() {
   if (!lib) return null
   return (
     <Page title={tx("Add a book")} back sub={tx("In “{0}”", [lib.name])}>
+      {mode === 'menu' ? (
+        <>
+          <Card>
+            <Row icon="scan" color="#3e7bfa" title={tx("Scan with the camera")} sub={tx("Barcode of the book, one or several in a row")} chevron onClick={() => setMode('scan')} />
+            <Row icon="edit" color="#24a148" title={tx("Type an ISBN")} sub={tx("ISBN-10 or ISBN-13, with or without dashes")} chevron onClick={() => setMode('isbn')} />
+            <Row icon="search" color="#f2994a" title={tx("Search by title or author")} sub={tx("Title, author, keyword…")} chevron onClick={() => setMode('search')} />
+            <label className="row with-icon" style={{ cursor: 'pointer' }}>
+              <div className="squircle" style={{ background: '#2d9cdb' }}><Icon name="camera" /></div>
+              <div className="row-body"><div className="row-title">{tx("Barcode photo")}</div><div className="row-sub">{tx("Take or pick a photo of the barcode")}</div></div>
+              <div className="row-end"><Icon name="chevron" size={18} /></div>
+              <input type="file" accept="image/*" capture="environment" hidden onChange={async (e) => {
+                const f = e.target.files[0]; e.target.value = ''
+                if (!f) return
+                const code = await decodePhoto(f).catch(() => null)
+                if (code) { setMode('isbn'); onScan(code) } else { feedback('error'); toast(tx("No readable barcode on the photo")) }
+              }} />
+            </label>
+          </Card>
+          <Label>{tx("Other ways")}</Label>
+          <Card>
+            <Row icon="edit" color="#9b51e0" title={tx("Manual entry")} sub={tx("Fill in the record yourself")} chevron onClick={() => openDraft({})} />
+            <Row icon="upload" color="#24a148" title={tx("Bulk import")} sub={tx("CSV, Excel, Calibre, ISBN list, ebooks…")} chevron to="/import-export" />
+          </Card>
+        </>
+      ) : <>
       <div className="tabs">
-        {[['scan', tx("Scan")], ['isbn', 'ISBN'], ['search', tx("Search")]].map(([k, l]) => (
+        {[['menu', tx("Menu")], ['scan', tx("Scan")], ['isbn', 'ISBN'], ['search', tx("Search")]].map(([k, l]) => (
           <button key={k} className={`tab${mode === k ? ' on' : ''}`} onClick={() => setMode(k)}>{l}</button>
         ))}
       </div>
@@ -179,6 +204,7 @@ export default function AddBook() {
         <Row icon="edit" color="#9b51e0" title={tx("Manual entry")} sub={tx("Fill in the record yourself")} chevron onClick={() => openDraft({})} />
         <Row icon="upload" color="#24a148" title={tx("Bulk import")} sub={tx("CSV, Excel, Calibre, ISBN list, ebooks…")} chevron to="/import-export" />
       </Card>
+      </>}
     </Page>
   )
 }
