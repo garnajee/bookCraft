@@ -87,6 +87,7 @@
   "Book not found": "Livre introuvable",
   "Book returned": "Livre rendu",
   "book(s) found in": "livre(s) trouvé(s) dans",
+  "BookCraft was updated to version {0}": "BookCraft a été mis à jour vers la version {0}",
   "BookCraft {0} · book catalogue with cloud sync": "BookCraft {0} · catalogue de livres avec synchronisation cloud",
   "Books stay on this device and in the cloud": "Les livres restent sur cet appareil et sur le cloud",
   "Bulk import": "Import en masse",

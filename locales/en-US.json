@@ -87,6 +87,7 @@
   "Book not found": "Book not found",
   "Book returned": "Book returned",
   "book(s) found in": "book(s) found in",
+  "BookCraft was updated to version {0}": "BookCraft was updated to version {0}",
   "BookCraft {0} · book catalogue with cloud sync": "BookCraft {0} · book catalogue with cloud sync",
   "Books stay on this device and in the cloud": "Books stay on this device and in the cloud",
   "Bulk import": "Bulk import",

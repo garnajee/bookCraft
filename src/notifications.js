@@ -126,9 +126,27 @@ export async function checkAll() {
   await checkGithubRelease().catch(() => {})
 }
 
+// ---------- Housekeeping at startup ----------
+const VERSION_KEY = 'biblio.lastVersion'
+// Never throws: a storage failure must not block the feed or release checks.
+export async function runStartupHousekeeping() {
+  try {
+    await db.notifications.delete('feed:welcome-1.1') // hard-coded welcome message of old feeds
+    const stale = await db.notifications.filter((n) => typeof n.id === 'string' && n.id.startsWith('update:') && !newer(n.id.slice(7), APP_VERSION)).primaryKeys()
+    if (stale.length) await db.notifications.bulkDelete(stale)
+  } catch { /* ignored */ }
+  try {
+    const last = localStorage.getItem(VERSION_KEY)
+    if (last && newer(APP_VERSION, last)) {
+      await notify({ id: `updated:${APP_VERSION}`, kind: 'info', title: tx("BookCraft was updated to version {0}", [APP_VERSION]) })
+    }
+    localStorage.setItem(VERSION_KEY, APP_VERSION)
+  } catch { /* ignored */ }
+}
+
 // At startup, every hour, and whenever the app comes back to the foreground.
 export function startFeed() {
-  checkAll()
+  runStartupHousekeeping().then(checkAll, checkAll)
   setInterval(checkAll, 3600e3)
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && checkGithubRelease().catch(() => {}))
 }

@@ -1,9 +1,10 @@
 apply plugin: 'com.android.application'
 
-// 1.2.3 -> 10203 (always increasing with the version number)
+// 1.2.3 -> 1020399: same formula as the CI release build, so a local APK is never seen as a downgrade
+// ((major * 10000 + minor * 100 + patch) * 100 + 99)
 static int versionCodeFrom(String v) {
     def p = (v ?: '0.0.0').replaceAll(/^v/, '').tokenize('.-+').collect { it.isInteger() ? it.toInteger() : 0 } + [0, 0, 0]
-    return Math.max(1, p[0] * 10000 + p[1] * 100 + p[2])
+    return Math.max(1, (p[0] * 10000 + p[1] * 100 + p[2]) * 100 + 99)
 }
 
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion

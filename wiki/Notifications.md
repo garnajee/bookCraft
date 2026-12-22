@@ -56,6 +56,9 @@ its own version (`version` in `package.json`). When a newer version exists:
   until the next version;
 - Settings › **Check for updates** checks immediately.
 
+After an update, a notification “BookCraft was updated to version X” is shown once at the next launch. Stale “New version X
+available” notifications (X already installed) are removed automatically.
+
 The GitHub API without an account is limited to 60 requests per hour per IP address; automatic checks stay at one per hour.
 
 ## File format

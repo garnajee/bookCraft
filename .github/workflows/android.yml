@@ -1,11 +1,12 @@
 # Builds the Android app (APK) with its version number.
 #
-# - Tag "v1.2.3" pushed: version 1.2.3 (versionCode 10203), signed release APK attached to a GitHub release.
+# - Tag "v1.2.3" pushed: version 1.2.3 (versionCode 1020399), signed release APK attached to a GitHub release.
 #   Installed apps then show the "New version available" notification.
+#   The signing secrets are REQUIRED for a tag: without them the build fails (see docs/releases.md).
 # - Push to main / manual run: version "<package.json version>-build.<run>" APK, kept as a workflow artifact.
 #
 # Repository secrets (Settings › Secrets and variables › Actions):
-#   Signing (recommended, otherwise a debug-signed APK is produced and updates cannot be installed over each other):
+#   Signing (required for tags; builds from main / manual runs without it are debug-signed and cannot be installed over another APK):
 #     ANDROID_KEYSTORE_BASE64   keystore file encoded in base64 (see docs/releases.md)
 #     ANDROID_KEYSTORE_PASSWORD keystore password
 #     ANDROID_KEY_ALIAS         key alias
@@ -50,6 +51,23 @@ jobs:
           git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git fetch -q --depth=1 origin "${GITHUB_SHA}"
           git checkout -q FETCH_HEAD
+
+      # A release signed with a temporary key cannot be installed over the previous version ("App not installed").
+      - name: Check the signing secrets (tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          MISSING=""
+          for NAME in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS; do
+            if [ -z "${!NAME}" ]; then MISSING="${MISSING} ${NAME}"; fi
+          done
+          if [ -n "$MISSING" ]; then
+            echo "::error::Missing signing secret(s):${MISSING}. A release must be signed with the same key every time, otherwise Android refuses to install it over the previous version (App not installed). Add the secrets as described in docs/releases.md, then publish the tag again."
+            exit 1
+          fi
 
       - name: Version number
         id: version
@@ -99,7 +117,7 @@ jobs:
             echo "task=assembleRelease" >> "$GITHUB_OUTPUT"
             echo "dir=release" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: building a debug-signed APK."
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: building a debug-signed APK with a temporary key. It cannot be installed over another APK: uninstall the previous one first."
             echo "task=assembleDebug" >> "$GITHUB_OUTPUT"
             echo "dir=debug" >> "$GITHUB_OUTPUT"
           fi
@@ -118,6 +136,13 @@ jobs:
           ./gradlew ${{ steps.signing.outputs.task }} --no-daemon
           APK=$(ls app/build/outputs/apk/${{ steps.signing.outputs.dir }}/*.apk | head -1)
           cp "$APK" "$GITHUB_WORKSPACE/BookCraft-${{ steps.version.outputs.name }}.apk"
+
+      - name: Signing certificate fingerprint
+        if: steps.signing.outputs.dir == 'release'
+        run: |
+          # Two releases signed with the same key print the same SHA-256 here.
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$TOOLS/apksigner" verify --print-certs "BookCraft-${{ steps.version.outputs.name }}.apk" | grep -i 'SHA-256'
 
       - uses: actions/upload-artifact@v4
         with:
