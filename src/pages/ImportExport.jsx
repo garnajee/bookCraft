@@ -201,7 +201,7 @@ export default function ImportExport() {
       </Card>
       <Card>
         <Row title={tx("Skip duplicates")} sub={tx("Same ISBN, or same title and authors")} end={<Switch checked={skipDup} onChange={setSkipDup} label={tx("Skip duplicates")} />} />
-        <Row title={tx("Complete records online")} sub={tx("Title, authors and cover via Google Books / Open Library")} end={<Switch checked={complete} onChange={setComplete} label={tx("Complete")} />} />
+        <Row title={tx("Complete records online")} sub={tx("Title, authors and cover via Google Books, Open Library and BookFinder")} end={<Switch checked={complete} onChange={setComplete} label={tx("Complete")} />} />
       </Card>
 
       <Label>{tx("Export")}</Label>

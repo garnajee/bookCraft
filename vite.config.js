@@ -34,5 +34,30 @@ export default defineConfig({
   base: '/',
   plugins: [react(), swBuildInfo()],
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  server: {
+    proxy: {
+      '/bookfinder-proxy/': {
+        target: 'https://www.bookfinder.com', changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/bookfinder-proxy/, ''),
+        cookieDomainRewrite: '', cookiePathRewrite: '/bookfinder-proxy/',
+        timeout: 4500, proxyTimeout: 4000,
+        configure(proxy) {
+          proxy.on('proxyReq', (req) => {
+            const cookies = String(req.getHeader('cookie') || '').split(';')
+              .map((c) => c.trim()).filter((c) => /^(session-id|aws-waf-token|search_prefs)=/.test(c))
+            req.removeHeader('authorization')
+            req.removeHeader('origin')
+            req.removeHeader('referer')
+            req.setHeader('cookie', cookies.join('; '))
+          })
+          proxy.on('proxyRes', (res) => {
+            res.headers['cache-control'] = 'no-store'
+            res.headers['content-security-policy'] = "sandbox; default-src 'none'"
+            res.headers['x-content-type-options'] = 'nosniff'
+          })
+        },
+      },
+    },
+  },
   build: { outDir: 'dist', chunkSizeWarningLimit: 2000 },
 })

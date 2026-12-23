@@ -6,7 +6,7 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 ARG GOOGLE_BOOKS_KEY=""
 ENV VITE_GOOGLE_BOOKS_KEY=${GOOGLE_BOOKS_KEY}
-RUN npx vite build && node scripts/postbuild.mjs
+RUN npm test && npx vite build && node scripts/postbuild.mjs
 
 # Stage 2: serve the static files
 FROM nginx:1.27-alpine

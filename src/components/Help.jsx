@@ -61,7 +61,7 @@ export const HelpEbooks = () => (
 export const HelpIsbn = () => (
   <InfoButton title={tx("ISBN list")} doc="docs/import-export.md#isbn-list">
     <p>{tx("Paste ISBN-10 or ISBN-13, with or without dashes, one per line (or inside any text: they are detected automatically). A")} <code>.txt</code> {tx("file works too.")}</p>
-    <p>{tx("Each ISBN is checked (check digit), converted to ISBN-13, then the record and cover are fetched from Google Books, completed by Open Library. ISBNs that cannot be found are listed at the end.")}</p>
+    <p>{tx("Each ISBN is checked (check digit), converted to ISBN-13, then the record and cover are fetched from Google Books, Open Library and BookFinder in your preferred order. ISBNs that cannot be found are listed at the end.")}</p>
   </InfoButton>
 )
 

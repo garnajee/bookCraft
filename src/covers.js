@@ -32,7 +32,7 @@ function proxied(url) {
   const proxy = cfg('imgProxy')
   if (!proxy) return null
   const u = new URL(url)
-  if (!/^(books\.google\.[a-z.]+|books\.googleusercontent\.com|covers\.openlibrary\.org|archive\.org|[a-z0-9-]+\.archive\.org)$/.test(u.host)) return null
+  if (!/^(books\.google\.[a-z.]+|books\.googleusercontent\.com|pictures\.abebooks\.com|covers\.openlibrary\.org|archive\.org|[a-z0-9-]+\.archive\.org)$/.test(u.host)) return null
   return `${proxy.replace(/\/$/, '')}/${u.host}${u.pathname}${u.search}`
 }
 

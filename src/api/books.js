@@ -1,9 +1,10 @@
-// Book metadata: Google Books first (configurable), Open Library as a complement.
+// Book metadata: preferred source first, complemented by the other sources.
 // Every record is cleaned (no empty or bogus field) and the cover is verified.
 import { cfg, getSettings } from '../config'
 import { cleanIsbn, to13, isValidIsbn } from '../isbn'
 import { verifyCover } from '../covers'
 import { tx } from '../i18n'
+import { bookFinderByIsbn } from './bookfinder'
 
 const GB = 'https://www.googleapis.com/books/v1/volumes'
 const GB_FIELDS = 'totalItems,items(id,volumeInfo(title,subtitle,authors,publisher,publishedDate,description,industryIdentifiers,pageCount,categories,language,imageLinks))'
@@ -32,8 +33,12 @@ async function gbJson(url) {
   return r.json()
 }
 
-export const SOURCES = { google: 'Google Books', openlibrary: 'Open Library' }
-export const sourceOrder = () => (getSettings().metaSource === 'openlibrary' ? ['openlibrary', 'google'] : ['google', 'openlibrary'])
+export const SOURCES = { google: 'Google Books', openlibrary: 'Open Library', bookfinder: 'BookFinder' }
+export const sourceOrder = () => {
+  const preferred = getSettings().metaSource
+  const sources = Object.keys(SOURCES)
+  return sources.includes(preferred) ? [preferred, ...sources.filter((s) => s !== preferred)] : sources
+}
 
 export const abeCoverByIsbn = (isbn) => { const c = cleanIsbn(isbn); return c.length === 13 && isValidIsbn(c) ? `https://pictures.abebooks.com/isbn/${c}.jpg` : '' }
 export const olCoverByIsbn = (isbn, size = 'M') => `https://covers.openlibrary.org/b/isbn/${cleanIsbn(isbn)}-${size}.jpg?default=false`
@@ -118,7 +123,7 @@ async function openLibraryByIsbn(isbn) {
   })
 }
 
-const BY_ISBN = { google: googleByIsbn, openlibrary: openLibraryByIsbn }
+const BY_ISBN = { google: googleByIsbn, openlibrary: openLibraryByIsbn, bookfinder: async (isbn) => clean(await bookFinderByIsbn(isbn)) }
 
 // Raw record from each source, so the person can choose.
 export async function candidatesByIsbn(raw) {
@@ -144,6 +149,8 @@ export async function mergeCandidates(cands, order = sourceOrder(), isbn = '') {
   const out = {}
   for (const r of [...recs].reverse()) for (const [k, v] of Object.entries(r)) if (k !== 'covers') out[k] = v
   out.source = recs[0].source
+  if (recs[0].sourceId) out.sourceId = recs[0].sourceId
+  else delete out.sourceId
   const coverUrls = recs.flatMap((r) => r.covers || [r.cover])
   if (isbn) coverUrls.push(abeCoverByIsbn(isbn), olCoverByIsbn(isbn))
   out.cover = await firstValidCover(coverUrls)
@@ -152,21 +159,29 @@ export async function mergeCandidates(cands, order = sourceOrder(), isbn = '') {
   return out
 }
 
-// Fast version for scanning: the record shows as soon as the preferred source answers
-// (the other one has 400 ms to complete it); the cover is verified afterwards by the display and by refineBook().
+// Fast scanning: after the first usable answer, other sources have at most 400 ms to
+// complete it. Available fields still follow the preferred order. A stalled provider never
+// holds up another provider's result; covers are verified by the display and refineBook().
 export async function lookupIsbnFast(raw) {
   const isbn = to13(cleanIsbn(raw))
   if (!isValidIsbn(isbn)) throw new Error(tx("Invalid ISBN"))
   const order = sourceOrder()
   const cands = {}
   const jobs = Object.fromEntries(Object.keys(BY_ISBN).map((s) => [s, BY_ISBN[s](isbn).then((r) => { cands[s] = r }).catch(() => { cands[s] = null })]))
-  await jobs[order[0]]
-  if (!cands[order[0]]) await jobs[order[1]]
-  else await Promise.race([jobs[order[1]], new Promise((r) => setTimeout(r, 400))])
+  const firstUsable = Promise.any(order.map(async (s) => {
+    await jobs[s]
+    if (!cands[s]) throw new Error('No record')
+    return cands[s]
+  })).catch(() => null)
+  await Promise.race([jobs[order[0]], firstUsable])
+  if (!order.some((s) => cands[s])) await firstUsable
+  if (order.some((s) => cands[s])) await Promise.race([Promise.all(Object.values(jobs)), new Promise((r) => setTimeout(r, 400))])
   const recs = order.map((s) => cands[s]).filter(Boolean)
   if (!recs.length) return null
   const out = {}
   for (const r of [...recs].reverse()) for (const [k, v] of Object.entries(r)) out[k] = v
+  out.source = recs[0].source
+  out.sourceId = recs[0].sourceId
   out.covers = [...new Set([...recs.flatMap((r) => r.covers || [r.cover]), abeCoverByIsbn(isbn), olCoverByIsbn(isbn)].filter(Boolean))]
   out.cover = out.covers[0]
   out.isbn = isbn
@@ -181,7 +196,8 @@ export async function lookupIsbn(raw) {
 
 export async function searchBooks(q, { lang } = {}) {
   const order = sourceOrder()
-  const res = { google: [], openlibrary: [] }
+  // BookFinder complements records after an ISBN is known; it has no free-text API here.
+  const res = { google: [], openlibrary: [], bookfinder: [] }
   await Promise.all([
     (async () => {
       try {

@@ -47,6 +47,7 @@ window.APP_CONFIG = {
   githubRepo: "$(esc "$GITHUB_REPO")",
   notifyPublicKey: "$(esc "$NOTIFY_PUBLIC_KEY")",
   imgProxy: "/img-proxy",
+  bookfinderProxy: "/bookfinder-proxy",
   davProxy: "$PROXY",
   davProxyHosts: "$HOSTS"
 }

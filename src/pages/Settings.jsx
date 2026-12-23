@@ -239,12 +239,12 @@ export default function Settings() {
       <Label>{tx("Book information")}</Label>
       <Card>
         <div className="tabs" style={{ margin: 4 }}>
-          {[['google', tx("Google Books first")], ['openlibrary', tx("Open Library first")]].map(([v, l]) => (
+          {[['google', tx("Google Books first")], ['openlibrary', tx("Open Library first")], ['bookfinder', tx("BookFinder first")]].map(([v, l]) => (
             <button key={v} className={`tab${(prefs.metaSource || 'google') === v ? ' on' : ''}`} onClick={() => setPref({ metaSource: v })}>{l}</button>
           ))}
         </div>
       </Card>
-      <div className="hint">{tx("Missing fields are completed by the other source and every cover is verified before being kept. On a book: Edit › “Choose the information source”.")}</div>
+      <div className="hint">{tx("Missing fields are completed by the other sources and every cover is verified before being kept. On a book: Edit › “Choose the information source”.")}</div>
 
       <Label>{tx("Covers")}</Label>
       <Card>

@@ -61,7 +61,7 @@ export default function MetaSourceSheet({ open, onClose, book, onApply }) {
   return (
     <Sheet open={open} onClose={onClose} title={tx("Information source")}
       actions={<><button className="btn text" onClick={onClose}>{tx("Cancel")}</button><button className="btn text" disabled={!cands} onClick={apply}>{tx("Apply")}</button></>}>
-      {!cands ? <><Spinner /><div className="center muted">{tx("Asking Google Books and Open Library…")}</div></> : (
+      {!cands ? <><Spinner /><div className="center muted">{tx("Asking the book information sources…")}</div></> : (
         <>
           <div className="btn-row" style={{ padding: '0 20px 10px' }}>
             {sources.map((s) => <button key={s} className="btn" disabled={!cands[s]} onClick={() => all(s)}>{tx("All from")} {SOURCES[s]}</button>)}
@@ -77,21 +77,23 @@ export default function MetaSourceSheet({ open, onClose, book, onApply }) {
             </div>
           )}
           <Label>{tx("Tap the value to keep")}</Label>
-          <div className="src-grid" style={{ padding: '0 16px' }}>
-            <div className="h" />
-            {sources.map((s) => <div key={s} className="h">{SOURCES[s]}{!cands[s] && ' (none)'}</div>)}
-            {FIELDS.map(([k, label]) => (
-              <Row3 key={k} label={label}>
-                {sources.map((s) => {
-                  const v = show(cands[s]?.[k])
-                  return (
-                    <div key={s} className={`src-cell${pick[k] === s ? ' on' : ''}${v ? '' : ' empty'}`} onClick={() => v && setPick({ ...pick, [k]: s })}>
-                      {v ? (k === 'description' ? v.slice(0, 140) + (v.length > 140 ? '…' : '') : v) : '—'}
-                    </div>
-                  )
-                })}
-              </Row3>
-            ))}
+          <div className="src-table" tabIndex={0} role="region" aria-label={tx("Compare information sources")}>
+            <div className="src-grid" style={{ gridTemplateColumns: `92px repeat(${sources.length}, minmax(132px, 1fr))`, minWidth: 124 + sources.length * 132, padding: '0 16px' }}>
+              <div className="h" />
+              {sources.map((s) => <div key={s} className="h">{SOURCES[s]}{!cands[s] && ` (${tx("No results")})`}</div>)}
+              {FIELDS.map(([k, label]) => (
+                <SourceRow key={k} label={label}>
+                  {sources.map((s) => {
+                    const v = show(cands[s]?.[k])
+                    return (
+                      <div key={s} className={`src-cell${pick[k] === s ? ' on' : ''}${v ? '' : ' empty'}`} onClick={() => v && setPick({ ...pick, [k]: s })}>
+                        {v ? (k === 'description' ? v.slice(0, 140) + (v.length > 140 ? '…' : '') : v) : '—'}
+                      </div>
+                    )
+                  })}
+                </SourceRow>
+              ))}
+            </div>
           </div>
         </>
       )}
@@ -99,4 +101,4 @@ export default function MetaSourceSheet({ open, onClose, book, onApply }) {
   )
 }
 
-const Row3 = ({ label, children }) => <><div className="k">{label}</div>{children}</>
+const SourceRow = ({ label, children }) => <><div className="k">{label}</div>{children}</>

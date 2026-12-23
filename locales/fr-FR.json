@@ -714,5 +714,13 @@
   "“{0}” added to {1}": "« {0} » ajouté à {1}",
   "“{0}” restored": "« {0} » récupérée",
   "“{0}” will be permanently deleted from your cloud. This cannot be undone.": "« {0} » sera supprimé définitivement de votre cloud. Cette action est irréversible.",
-  "” will be removed from the library": " » sera retiré de la bibliothèque"
+  "” will be removed from the library": " » sera retiré de la bibliothèque",
+  "Asking the book information sources…": "Interrogation des sources d’informations sur le livre…",
+  "BookFinder first": "BookFinder d’abord",
+  "Compare information sources": "Comparer les sources d’informations",
+  "Compare information sources and choose the cover": "Comparer les sources d’informations et choisir la couverture",
+  "Each ISBN is checked (check digit), converted to ISBN-13, then the record and cover are fetched from Google Books, Open Library and BookFinder in your preferred order. ISBNs that cannot be found are listed at the end.": "Chaque ISBN est vérifié (clé de contrôle), converti en ISBN-13, puis la fiche et la couverture sont récupérées sur Google Books, Open Library et BookFinder dans votre ordre de préférence. Les ISBN introuvables sont listés à la fin.",
+  "Missing fields are completed by the other sources and every cover is verified before being kept. On a book: Edit › “Choose the information source”.": "Les champs manquants sont complétés par les autres sources et chaque couverture est vérifiée avant d’être conservée. Sur un livre : Modifier › « Choisir la source des informations ».",
+  "Title, authors and cover via Google Books, Open Library and BookFinder": "Titre, auteurs et couverture via Google Books, Open Library et BookFinder",
+  "Uses your preferred information source, completed by the others": "Utilise votre source d’informations préférée, complétée par les autres"
 }

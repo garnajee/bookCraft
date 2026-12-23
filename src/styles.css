@@ -279,7 +279,8 @@ button.row:active, a.row:active, .row.clickable:active { background: var(--card-
 .doc td, .doc th { border-bottom: 1px solid var(--divider); padding: 5px 4px; text-align: left; vertical-align: top; }
 
 /* Metadata source picker */
-.src-grid { display: grid; grid-template-columns: 92px 1fr 1fr; gap: 0; font-size: 14px; }
+.src-table { overflow-x: auto; }
+.src-grid { display: grid; gap: 0; font-size: 14px; }
 .src-grid > div { padding: 10px 8px; border-top: 1px solid var(--divider); min-width: 0; overflow-wrap: anywhere; }
 .src-grid .h { font-weight: 600; color: var(--text2); border-top: 0; }
 .src-grid .k { color: var(--text2); font-size: 13px; }

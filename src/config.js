@@ -7,6 +7,7 @@ export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSIO
 
 const DEFAULTS = {
   googleBooksKey: import.meta.env.VITE_GOOGLE_BOOKS_KEY || '',
+  bookfinderProxy: import.meta.env.VITE_BOOKFINDER_PROXY || (import.meta.env.DEV ? '/bookfinder-proxy' : ''),
   // Publisher app IDs, built in at build time: the user has nothing to enter,
   // they click “Sign in” and sign in on the service’s official page.
   onedriveClientId: import.meta.env.VITE_ONEDRIVE_CLIENT_ID || '',

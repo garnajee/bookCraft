@@ -28,7 +28,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request
   const url = new URL(req.url)
   if (req.method !== 'GET' || url.origin !== location.origin) return
-  if (/^\/(config\.js|notifications\.json|img-proxy\/|dav-proxy\/)/.test(url.pathname)) return
+  if (/^\/(config\.js|notifications\.json|img-proxy\/|dav-proxy\/|bookfinder-proxy\/)/.test(url.pathname)) return
   const store = (res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)) } return res }
   if (url.pathname.startsWith('/assets/')) {
     // Hashed file name = content never changes: cache first, no network request.

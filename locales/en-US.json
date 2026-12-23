@@ -714,5 +714,13 @@
   "“{0}” added to {1}": "“{0}” added to {1}",
   "“{0}” restored": "“{0}” restored",
   "“{0}” will be permanently deleted from your cloud. This cannot be undone.": "“{0}” will be permanently deleted from your cloud. This cannot be undone.",
-  "” will be removed from the library": "” will be removed from the library"
+  "” will be removed from the library": "” will be removed from the library",
+  "Asking the book information sources…": "Asking the book information sources…",
+  "BookFinder first": "BookFinder first",
+  "Compare information sources": "Compare information sources",
+  "Compare information sources and choose the cover": "Compare information sources and choose the cover",
+  "Each ISBN is checked (check digit), converted to ISBN-13, then the record and cover are fetched from Google Books, Open Library and BookFinder in your preferred order. ISBNs that cannot be found are listed at the end.": "Each ISBN is checked (check digit), converted to ISBN-13, then the record and cover are fetched from Google Books, Open Library and BookFinder in your preferred order. ISBNs that cannot be found are listed at the end.",
+  "Missing fields are completed by the other sources and every cover is verified before being kept. On a book: Edit › “Choose the information source”.": "Missing fields are completed by the other sources and every cover is verified before being kept. On a book: Edit › “Choose the information source”.",
+  "Title, authors and cover via Google Books, Open Library and BookFinder": "Title, authors and cover via Google Books, Open Library and BookFinder",
+  "Uses your preferred information source, completed by the others": "Uses your preferred information source, completed by the others"
 }

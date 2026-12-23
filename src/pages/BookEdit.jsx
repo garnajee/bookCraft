@@ -104,8 +104,8 @@ export default function BookEdit() {
 
       <Card>
         <Field label={isbnOk ? tx("ISBN-10 or ISBN-13") : tx("ISBN (invalid check digit)")} value={b.isbn} onChange={set('isbn')} inputMode="numeric" />
-        {b.isbn && isbnOk && <Row icon="bolt" color="#3e7bfa" title={busy ? tx("Searching…") : tx("Fill in empty fields")} sub={tx("Google Books first, Open Library as a complement (configurable)")} onClick={busy ? undefined : fill} />}
-        {(b.isbn || b.title) && <Row icon="swap" color="#9b51e0" title={tx("Choose the information source")} sub={tx("Compare Google Books and Open Library, choose the cover")} chevron onClick={() => setSrcOpen(true)} />}
+        {b.isbn && isbnOk && <Row icon="bolt" color="#3e7bfa" title={busy ? tx("Searching…") : tx("Fill in empty fields")} sub={tx("Uses your preferred information source, completed by the others")} onClick={busy ? undefined : fill} />}
+        {(b.isbn || b.title) && <Row icon="swap" color="#9b51e0" title={tx("Choose the information source")} sub={tx("Compare information sources and choose the cover")} chevron onClick={() => setSrcOpen(true)} />}
         <Field label={tx("Cover image address")} value={b.cover?.startsWith('data:') ? tx("(saved photo)") : b.cover} onChange={set('cover')} />
       </Card>
 
