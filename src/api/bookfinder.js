@@ -1,9 +1,11 @@
-import { CapacitorHttp } from '@capacitor/core'
+import { registerPlugin } from '@capacitor/core'
 import { cfg, getSettings } from '../config'
 import { lang } from '../i18n'
 import { isNative } from '../platform'
 import { parseBookFinder } from './bookfinder-parser'
-import { BOOKFINDER_ORIGIN, createBookFinderClient } from './bookfinder-client'
+import { createBookFinderClient } from './bookfinder-client'
+
+const NativeBookFinder = registerPlugin('BookFinder')
 
 const createLookup = (proxy) => createBookFinderClient({
   parse: parseBookFinder,
@@ -11,16 +13,10 @@ const createLookup = (proxy) => createBookFinderClient({
   // another available provider after 400 ms while this request continues in the background.
   timeout: 28000,
   async request(path, locale, timeout) {
-    const headers = { Accept: 'text/html', 'Accept-Language': locale }
     if (isNative()) {
-      const relay = /^https?:\/\//i.test(proxy)
-      const budget = relay ? timeout : 3500
-      const r = await CapacitorHttp.get({
-        url: `${relay ? proxy.replace(/\/$/, '') : BOOKFINDER_ORIGIN}${path}`, headers, responseType: 'text',
-        connectTimeout: budget, readTimeout: budget,
-      })
-      return { status: r.status, headers: r.headers, text: typeof r.data === 'string' ? r.data : '' }
+      return NativeBookFinder.lookup({ isbn: path.split('/')[2], locale })
     }
+    const headers = { Accept: 'application/json', 'Accept-Language': locale }
     // Docker and the development server provide this fixed-host relay. A static host can supply its own.
     if (!proxy) throw new Error('BookFinder relay unavailable')
     const ctl = new AbortController()
@@ -36,7 +32,7 @@ const createLookup = (proxy) => createBookFinderClient({
 
 let lookup, activeProxy
 export function bookFinderByIsbn(isbn) {
-  const proxy = cfg('bookfinderProxy')
+  const proxy = isNative() ? '' : cfg('bookfinderProxy')
   // Changing the relay immediately clears an old route's backoff/cache.
   if (!lookup || activeProxy !== proxy) {
     activeProxy = proxy

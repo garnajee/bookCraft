@@ -7,6 +7,7 @@ import { notify } from '../notifications'
 import { lookupIsbn } from '../api/books'
 import { extractIsbns } from '../isbn'
 import { tx, txn } from '../i18n'
+import { cfg } from '../config'
 import {
   readCsv, readSheet, readJson, readSqlite, readEbook, booksToRows, booksToBookCatalogue, booksToCalibre,
   toCsv, toSheet, toSqlite, ebooksZip, download,
@@ -165,6 +166,9 @@ export default function ImportExport() {
 
   return (
     <Page title={tx("Import / Export")} sub={tx('Library: {0}', [lib.name])}>
+      <div className="btn-row" style={{ marginBottom: 12 }}>
+        <a className="btn text" href={`https://github.com/${cfg('githubRepo')}/wiki/Import-and-export`} target="_blank" rel="noopener noreferrer"><Icon name="info" size={18} /> {tx("Import/export wiki")}</a>
+      </div>
       {progress && (
         <Card pad>
           <div style={{ marginBottom: 10 }}>{progress.label} · {progress.done}/{progress.total}</div>

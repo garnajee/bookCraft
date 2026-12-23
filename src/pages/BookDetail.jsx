@@ -9,6 +9,7 @@ import LoanSheet from '../components/LoanSheet'
 import { download } from '../io/formats'
 import { tx, txn, lang } from '../i18n'
 import { cleanIsbn, to13, isValidIsbn } from '../isbn'
+import { formatBookDate } from '../dates'
 
 // Google Books page: by ISBN, else the Google volume id when the record came from Google, else a book search.
 export function googleBooksUrl(book) {
@@ -50,7 +51,7 @@ export default function BookDetail() {
   const nameOf = (id) => displayName(lib?.members?.[id]?.pseudo, id)
 
   const info = [
-    ['ISBN', book.isbn], [tx("Publisher"), book.publisher], [tx("Publication"), book.publishedDate], [tx("Pages"), book.pages],
+    ['ISBN', book.isbn], [tx("Publisher"), book.publisher], [tx("Publication"), formatBookDate(book.publishedDate, lang)], [tx("Pages"), book.pages],
     [tx("Format"), book.format], [tx("Genre"), book.genre], [tx("Language"), book.language], [tx("Location"), book.location], [tx("Price"), book.price],
   ].filter(([, v]) => v)
 

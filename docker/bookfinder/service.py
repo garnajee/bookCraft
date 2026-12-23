@@ -4,10 +4,12 @@ from dataclasses import dataclass
 from http.cookiejar import Cookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import logging
+import json
 import re
 import threading
 import time
 from urllib.parse import parse_qs, urlencode, urlsplit
+from metadata import parse_metadata
 
 ORIGIN = 'https://www.bookfinder.com'
 # Stable, ordinary Chrome UA matching the pinned curl_cffi Chrome profile.
@@ -156,8 +158,10 @@ class BookFinder:
                     return Result(202, action=action or 'challenge', session='unavailable')
                 if response.status_code not in (200, 204, 404) or len(response.content) > MAX_BODY:
                     raise ValueError('Unexpected BookFinder response')
-                body = response.text.encode('utf-8') if response.status_code == 200 else b''
-                result = Result(response.status_code, body, session='renewed' if renewed else 'reused')
+                record = parse_metadata(response.text, path.split('/')[2]) if response.status_code == 200 else None
+                status = response.status_code if record or response.status_code != 200 else 404
+                body = json.dumps(record, ensure_ascii=False, separators=(',', ':')).encode('utf-8') if status != 204 else b''
+                result = Result(status, body, session='renewed' if renewed else 'reused')
                 self.cache[path] = (self.clock() + (300 if body else 60), result)
                 self.cache_bytes += len(body)
                 while len(self.cache) > 64 or self.cache_bytes > MAX_CACHE_BYTES:
@@ -181,9 +185,9 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 result = self.server.bookfinder.get(self.path)
             except ValueError:
-                result = Result(400, b'Invalid ISBN or language')
+                result = Result(400, b'{"error":"invalid_request"}')
         self.send_response(result.status)
-        self.send_header('Content-Type', 'text/html; charset=utf-8')
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(result.body)))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-BookFinder-Session', result.session)

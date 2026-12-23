@@ -254,6 +254,14 @@ test('an already cached book remains available while new requests are paused', a
   assert.equal(calls, 2)
 })
 
+test('pausing Android cancels a lookup without blocking the next foreground lookup', async () => {
+  let calls = 0
+  const lookup = createBookFinderClient({ parse: record, request: async () => ++calls === 1 ? { status: 499, cancelled: true, text: '' } : ok() })
+  assert.equal(await lookup(ISBN), null)
+  assert.ok(await lookup(ISBN))
+  assert.equal(calls, 2)
+})
+
 test('transport timeout and network errors return null and preserve the fast failure policy', async () => {
   for (const error of [Object.assign(new Error('aborted'), { name: 'AbortError' }), new Error('offline')]) {
     let calls = 0

@@ -45,6 +45,7 @@ export function createBookFinderClient({ request, parse, now = Date.now, timeout
         const generation = sessionGeneration
         const path = bookFinderPath(isbn, locale)
         let r = await request(path, locale, timeout)
+        if (r.cancelled) return null // Android foreground work cancelled on pause; retry on return.
         // A WAF challenge is not session expiry: do not hammer it with retries.
         if (challenged(r) || r.status === 429) { pause(); return null }
         if (r.status === 401 || r.status === 403) {

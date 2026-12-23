@@ -139,6 +139,9 @@ jobs:
           APK=$(ls app/build/outputs/apk/${{ steps.signing.outputs.dir }}/*.apk | head -1)
           cp "$APK" "$GITHUB_WORKSPACE/BookCraft-${{ steps.version.outputs.name }}.apk"
 
+      - name: Check APK size (30 MB maximum, 15 MB target)
+        run: node scripts/check-apk-size.mjs "BookCraft-${{ steps.version.outputs.name }}.apk"
+
       - name: Signing certificate fingerprint
         if: steps.signing.outputs.dir == 'release'
         run: |

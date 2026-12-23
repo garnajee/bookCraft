@@ -2,6 +2,9 @@ from concurrent.futures import ThreadPoolExecutor
 from http.cookiejar import CookieJar
 from pathlib import Path
 import sys
+import json
+from html import escape
+from urllib.parse import urlsplit
 import threading
 import unittest
 from unittest.mock import patch
@@ -43,6 +46,10 @@ class Session:
         response = self.responses.pop(0)
         if isinstance(response, Exception):
             raise response
+        if response.status_code == 200:
+            isbn = urlsplit(url).path.split('/')[2]
+            response.text = f'<div itemscope itemtype="http://schema.org/Book"><meta itemprop="isbn" content="{isbn}"><meta itemprop="name" content="{escape(response.text, quote=True)}"></div>'
+            response.content = response.text.encode()
         return response
 
 
@@ -75,9 +82,9 @@ class ServiceTests(unittest.TestCase):
         session = Session(Response(), Response(text='other'))
         with patch('service.browser_cookies', side_effect=AssertionError('No browser expected')):
             client = BookFinder(session, renew=lambda *_: self.fail('No browser expected'))
-            self.assertEqual(client.get(PATH), Result(200, b'metadata'))
+            self.assertEqual(json.loads(client.get(PATH).body)['title'], 'metadata')
             self.assertEqual(client.get(PATH).session, 'cached')
-            self.assertEqual(client.get(f'/isbn/{OTHER}/').body, b'other')
+            self.assertEqual(json.loads(client.get(f'/isbn/{OTHER}/').body)['title'], 'other')
         self.assertEqual(len(session.calls), 2)
         self.assertEqual(session.calls[0][1]['headers']['Accept-Language'], 'fr-FR')
         self.assertFalse(session.calls[0][1]['allow_redirects'])
@@ -173,9 +180,9 @@ class ServiceTests(unittest.TestCase):
     def test_language_separates_cache_and_upstream_headers(self):
         session = Session(Response(text='fr'), Response(text='en'))
         client = BookFinder(session)
-        self.assertEqual(client.get(PATH).body, b'fr')
-        self.assertEqual(client.get(PATH.replace('language=FR', 'language=EN')).body, b'en')
-        self.assertEqual(client.get(PATH).body, b'fr')
+        self.assertEqual(json.loads(client.get(PATH).body)['title'], 'fr')
+        self.assertEqual(json.loads(client.get(PATH.replace('language=FR', 'language=EN')).body)['title'], 'en')
+        self.assertEqual(json.loads(client.get(PATH).body)['title'], 'fr')
         self.assertEqual(len(session.calls), 2)
         self.assertEqual(session.calls[1][1]['headers']['Accept-Language'], 'en-US')
 
@@ -190,7 +197,7 @@ class ServiceTests(unittest.TestCase):
         client = BookFinder(session)
         self.assertEqual(client.get(PATH).status, 200)
         self.assertEqual(client.get(f'/isbn/{OTHER}/').status, 202)
-        self.assertEqual(client.get(PATH).body, b'metadata')
+        self.assertEqual(json.loads(client.get(PATH).body)['title'], 'metadata')
         self.assertEqual(len(session.calls), 2)
 
     def test_cookie_transfer_preserves_expiry_and_discards_expired_or_foreign_domains(self):
@@ -217,10 +224,10 @@ class ServiceTests(unittest.TestCase):
         clock = [0]
         session = Session(Response(text='x' * 10), Response(text='y' * 10))
         client = BookFinder(session, clock=lambda: clock[0])
-        with patch('service.MAX_CACHE_BYTES', 15):
+        with patch('service.MAX_CACHE_BYTES', 400):
             client.get(PATH)
             client.get(f'/isbn/{OTHER}/')
-        self.assertEqual(client.cache_bytes, 10)
+        self.assertLessEqual(client.cache_bytes, 400)
         self.assertEqual(len(client.cache), 1)
 
 

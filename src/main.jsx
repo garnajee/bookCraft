@@ -9,11 +9,13 @@ import { startFeed } from './notifications'
 import { initNativeOAuth } from './sync/oauth'
 import { trimCoverCache } from './covers'
 import { prefetch } from './trendingStore'
+import { startAppUpdater } from './appUpdater'
 
 const theme = getSettings().theme
 if (theme && theme !== 'system') document.documentElement.dataset.theme = theme
 
 initNativeOAuth()
+startAppUpdater()
 ensureDefaultLibrary().then(() => {
   if (location.pathname.startsWith('/oauth')) return
   startAutoSync()

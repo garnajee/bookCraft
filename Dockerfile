@@ -17,8 +17,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 python3
     && /opt/bookfinder/venv/bin/pip install --no-cache-dir -r /opt/bookfinder/requirements.txt \
     && /opt/bookfinder/venv/bin/python -m playwright install --with-deps --only-shell chromium \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
-COPY docker/bookfinder/service.py docker/bookfinder/entrypoint.sh /opt/bookfinder/
+COPY docker/bookfinder/service.py docker/bookfinder/metadata.py docker/bookfinder/entrypoint.sh /opt/bookfinder/
 COPY docker/bookfinder/tests /opt/bookfinder/tests
+COPY tests/fixtures/bookfinder-isbn.html /opt/bookfinder/tests/fixtures/bookfinder-isbn.html
 RUN /opt/bookfinder/venv/bin/python -m unittest discover -s /opt/bookfinder/tests \
     && chmod +x /opt/bookfinder/entrypoint.sh
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf

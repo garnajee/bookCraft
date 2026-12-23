@@ -4,7 +4,8 @@ import Cover from './Cover'
 import { candidatesByIsbn, searchBooks, SOURCES, sourceOrder, olCoverByIsbn, abeCoverByIsbn } from '../api/books'
 import { verifyCover } from '../covers'
 import { isValidIsbn, cleanIsbn, to13 } from '../isbn'
-import { tx } from '../i18n'
+import { tx, lang } from '../i18n'
+import { formatBookDate } from '../dates'
 
 const FIELDS = [
   ['title', tx("Title")], ['subtitle', tx("Subtitle")], ['authors', tx("Authors")], ['publisher', tx("Publisher")],
@@ -84,7 +85,7 @@ export default function MetaSourceSheet({ open, onClose, book, onApply }) {
               {FIELDS.map(([k, label]) => (
                 <SourceRow key={k} label={label}>
                   {sources.map((s) => {
-                    const v = show(cands[s]?.[k])
+                    const v = k === 'publishedDate' ? formatBookDate(cands[s]?.[k], lang) : show(cands[s]?.[k])
                     return (
                       <div key={s} className={`src-cell${pick[k] === s ? ' on' : ''}${v ? '' : ' empty'}`} onClick={() => v && setPick({ ...pick, [k]: s })}>
                         {v ? (k === 'description' ? v.slice(0, 140) + (v.length > 140 ? '…' : '') : v) : '—'}

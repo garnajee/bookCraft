@@ -128,6 +128,19 @@ function flightRecords(input) {
 export function parseBookFinder(payload, rawIsbn) {
   const isbn = isbn13(rawIsbn)
   if (!isbn || typeof payload !== 'string' || !payload.trim()) return null
+  if (payload.trimStart().startsWith('{')) {
+    try {
+      const data = JSON.parse(payload)
+      if (data?.isbn !== isbn || data.source !== 'bookfinder' || typeof data.title !== 'string' || !data.title.trim()) return null
+      const out = {}
+      for (const key of ['title', 'subtitle', 'publisher', 'publishedDate', 'pages', 'format', 'language', 'genre', 'description']) {
+        if (typeof data[key] === 'string' || typeof data[key] === 'number') out[key] = plain(data[key])
+      }
+      if (Array.isArray(data.authors)) out.authors = [...new Set(data.authors.filter((a) => typeof a === 'string').map(plain).filter(Boolean))]
+      const cover = `https://pictures.abebooks.com/isbn/${isbn}.jpg`
+      return { ...out, isbn, source: 'bookfinder', sourceId: isbn, cover, covers: [cover] }
+    } catch { return null }
+  }
   const roots = [], offers = []
   for (const record of flightRecords(payload)) {
     const children = reactNodes(record)

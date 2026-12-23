@@ -12,6 +12,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DavHttpPlugin.class);
         // Save files with the system file picker (exports, backups).
         registerPlugin(FileSaverPlugin.class);
+        registerPlugin(BookFinderPlugin.class);
+        registerPlugin(AppUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

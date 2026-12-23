@@ -18,11 +18,21 @@ export const useNotifications = () => useLive(() => db.notifications.orderBy('cr
 export const markAllRead = () => db.notifications.toCollection().modify({ read: 1 })
 export const clearNotifications = () => db.notifications.clear()
 
-const parts = (v) => String(v || '').replace(/^v/i, '').split(/[.+-]/).map((x) => parseInt(x, 10) || 0)
+const parts = (v) => String(v || '').replace(/^v/i, '').split('+')[0].split('-')
 export function newer(a, b) {
-  const pa = parts(a)
-  const pb = parts(b)
+  const [va, ...preA] = parts(a), [vb, ...preB] = parts(b)
+  const pa = va.split('.').map((x) => parseInt(x, 10) || 0), pb = vb.split('.').map((x) => parseInt(x, 10) || 0)
   for (let i = 0; i < Math.max(pa.length, pb.length, 3); i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0)
+  if (!preA.length || !preB.length) return !preA.length && !!preB.length
+  const aa = preA.join('-').split('.'), bb = preB.join('-').split('.')
+  for (let i = 0; i < Math.max(aa.length, bb.length); i++) {
+    if (aa[i] === bb[i]) continue
+    if (aa[i] == null || bb[i] == null) return aa[i] != null
+    const na = /^\d+$/.test(aa[i]), nb = /^\d+$/.test(bb[i])
+    if (na && nb) return Number(aa[i]) > Number(bb[i])
+    if (na !== nb) return !na
+    return aa[i] > bb[i]
+  }
   return false
 }
 
@@ -78,7 +88,7 @@ const UPDATE_KEY = 'biblio.update'
 export function getUpdate() {
   try {
     const u = JSON.parse(localStorage.getItem(UPDATE_KEY))
-    return u && newer(u.version, APP_VERSION) ? u : null
+    return u && u.repo === cfg('githubRepo') && newer(u.version, APP_VERSION) ? u : null
   } catch { return null }
 }
 
@@ -94,15 +104,19 @@ export function releaseNotes(body) {
 export async function checkGithubRelease({ force = false } = {}) {
   const repo = cfg('githubRepo')
   if (!repo || !navigator.onLine) return getUpdate()
-  const last = Number(localStorage.getItem('biblio.gh.lastCheck') || 0)
+  const checkKey = `biblio.gh.lastCheck:${repo}`
+  const last = Number(localStorage.getItem(checkKey) || 0)
   if (!force && Date.now() - last < 3600e3) return getUpdate() // GitHub API without an account: 60 requests/h per IP
-  let version, url, apk, notes
+  let version, url, apk, notes, apkSize, apkSha256
   const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' })
   if (r.ok) {
     const rel = await r.json()
     version = rel.tag_name
     url = rel.html_url
-    apk = (rel.assets || []).find((a) => /\.apk$/i.test(a.name))?.browser_download_url
+    const asset = (rel.assets || []).find((a) => /\.apk$/i.test(a.name))
+    apk = asset?.browser_download_url
+    apkSize = asset?.size || 0
+    apkSha256 = asset?.digest || ''
     notes = releaseNotes(rel.body)
   } else if (r.status === 404) {
     const t = await fetch(`https://api.github.com/repos/${repo}/tags?per_page=30`, { cache: 'no-store' })
@@ -113,10 +127,10 @@ export async function checkGithubRelease({ force = false } = {}) {
   } else {
     throw new Error(r.status === 403 ? tx("GitHub: too many checks for now, try again later") : tx('GitHub: error {0}', [r.status]))
   }
-  localStorage.setItem('biblio.gh.lastCheck', String(Date.now()))
+  localStorage.setItem(checkKey, String(Date.now()))
   if (!version) return null
   const v = version.replace(/^v/i, '')
-  const info = { version: v, url: url || '', apk: apk || '', notes: notes || '', checkedAt: Date.now() }
+  const info = { repo, version: v, url: url || '', apk: apk || '', apkSize, apkSha256, notes: notes || '', checkedAt: Date.now() }
   localStorage.setItem(UPDATE_KEY, JSON.stringify(info))
   if (!newer(v, APP_VERSION)) return null
   window.dispatchEvent(new Event('update-available'))

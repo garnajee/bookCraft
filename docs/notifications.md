@@ -51,11 +51,21 @@ The app checks GitHub at startup, every hour and each time it comes back to the 
 its own version (`version` in `package.json`). When a newer version exists:
 
 - a notification “New version X available” appears in the notification centre (with a short banner);
-- an **update banner** is shown at the top of the Library and Settings screens, with **Download** (Android app: opens the
-  APK attached to the release, the system installer takes over) or **View** (website: the release page). It can be hidden
-  until the next version;
-- Settings › **Check for updates** checks immediately.
+- an **update banner** shows download progress, installation status and retry/permission controls;
+- on Android, **Automatic app updates** is enabled by default and can be disabled in Settings. The APK is fetched
+  directly from the configured GitHub repository (default `garnajee/bookCraft`) into private temporary storage;
+- the updater checks the asset size/digest when provided, the package name, the installed signing certificate and
+  the incoming version. It rejects a different signing key or a downgrade;
+- the APK is copied into an Android `PackageInstaller` session, then the private download is deleted. Nothing is
+  saved in the public Downloads folder, and failures/cancellations clean up staged sessions;
+- Android may require the one-time “Install unknown apps” permission. On supported Android versions, self-updates
+  can install without an extra confirmation after that authorization; otherwise the official installer asks for
+  confirmation. No root or Shizuku is required;
+- automatic installation waits while editing a book, adding books, importing, sharing or connecting an account;
+- on the website, **View** opens the release page. Settings › **Check for updates** checks immediately.
 
+The first installation of a version containing this updater must still use the previous installation method;
+subsequent updates can use the integrated flow.
 After an update, a notification “BookCraft was updated to version X” is shown once at the next launch. Stale “New version X
 available” notifications (X already installed) are removed automatically.
 

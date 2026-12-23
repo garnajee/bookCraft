@@ -4,7 +4,7 @@
 
 - **Skip duplicates**: a book whose ISBN (or id) already exists is not imported again.
 - **Complete records online**: for each row with an ISBN, missing fields and the cover are fetched
-  (Google Books first, Open Library as a complement; the order can be changed).
+  (Google Books, Open Library and BookFinder, in the chosen source order).
 
 ## CSV and Excel
 

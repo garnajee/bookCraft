@@ -6,8 +6,8 @@ import { useProfile, setProfile, displayName, profileCode, readProfileCode, getP
 import { cacheStats, clearCoverCache, trimCoverCache, coverFormat } from '../covers'
 import { getBorrowers, saveBorrowers } from '../components/LoanSheet'
 import { useUnreadCount, checkGithubRelease } from '../notifications'
-import UpdateBanner, { useUpdate, openUpdate } from '../components/UpdateBanner'
-import { feedback } from '../platform'
+import UpdateBanner, { useUpdate, openUpdate, useUpdaterState, updateStatus } from '../components/UpdateBanner'
+import { feedback, isNative } from '../platform'
 import { APP_VERSION } from '../config'
 import Icon from '../components/Icon'
 import { useLive, db, createLibrary, updateLibrary, deleteLibrary, setCurrentLibraryId, getCurrentLibraryId, pickColor } from '../db'
@@ -125,6 +125,7 @@ export default function Settings() {
   const [newPerson, setNewPerson] = useState('')
   const unread = useUnreadCount()
   const update = useUpdate()
+  const installState = useUpdaterState()
   const [checking, setChecking] = useState(false)
   useEffect(() => { cacheStats().then(setStats); coverFormat().then(setFmt) }, [])
 
@@ -190,7 +191,6 @@ export default function Settings() {
       googleBooksKey: getSettings().googleBooksKey || '', onedriveClientId: cfg('onedriveClientId'), googleClientId: cfg('googleClientId'),
       dropboxAppKey: cfg('dropboxAppKey'), googlePickerKey: getSettings().googlePickerKey || '', googleNativeClientId: cfg('googleNativeClientId'),
       docsUrl: getSettings().docsUrl || '', notificationsUrl: getSettings().notificationsUrl || '', githubRepo: getSettings().githubRepo || '',
-      bookfinderProxy: getSettings().bookfinderProxy || '',
     })
     setKeys(true)
   }
@@ -286,9 +286,11 @@ export default function Settings() {
 
       <Label>{tx("Advanced")}</Label>
       <Card>
+        {isNative() && <Row icon="download" color="#24a148" title={tx("Automatic app updates")} sub={tx("Download and install updates from the configured source. No APK file to manage.")}
+          end={<Switch checked={prefs.autoAppUpdates !== false} onChange={(v) => setPref({ autoAppUpdates: v })} label={tx("Automatic app updates")} />} />}
         <Row icon="key" color="#4f4f4f" title={tx("Developer options")} sub={tx("For the app publisher only: built-in IDs, GitHub repository, notifications")} chevron onClick={openKeys} />
         <Row icon="download" color="#24a148" title={update ? tx("Update to {0}", [update.version]) : tx("Check for updates")}
-          sub={checking ? tx("Checking GitHub…") : update ? tx("You have {0} · tap to {1} it", [APP_VERSION, update.apk ? 'download' : 'view']) : tx("Version {0} · new versions are also announced automatically", [APP_VERSION])}
+          sub={checking ? tx("Checking GitHub…") : updateStatus(installState) || (update ? tx("You have {0} · tap to {1} it", [APP_VERSION, update.apk ? 'update' : 'view']) : tx("Version {0} · new versions are also announced automatically", [APP_VERSION]))}
           onClick={async () => {
             if (update) return openUpdate(update)
             setChecking(true)
@@ -369,10 +371,6 @@ export default function Settings() {
           <Label>{tx("Google Books")}</Label>
           <div className="dev-group"><div className="hint">{tx("Book search and metadata.")}</div>
             <Field label={tx("Google Books API key (overrides the built-in key)")} value={k.googleBooksKey} onChange={(v) => setK({ ...k, googleBooksKey: v })} />
-          </div>
-          <Label>BookFinder</Label>
-          <div className="dev-group"><div className="hint">{tx("On Android, use your BookCraft Docker address followed by /bookfinder-proxy to enable automatic session renewal.")}</div>
-            <Field label={tx("BookFinder server URL (optional)")} value={k.bookfinderProxy} onChange={(v) => setK({ ...k, bookfinderProxy: v.trim() })} placeholder="https://books.example.com/bookfinder-proxy" />
           </div>
           <Label>{tx("OneDrive")}</Label>
           <div className="dev-group"><div className="hint">{tx("Sync through Microsoft OneDrive.")}</div>

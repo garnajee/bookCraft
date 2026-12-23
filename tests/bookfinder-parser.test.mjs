@@ -15,6 +15,15 @@ const expected = {
 const records = () => rsc.trim().split('\n').map((line) => JSON.parse(line.slice(line.indexOf(':') + 1)))
 const flight = (values) => values.map((value, i) => `${(i + 120).toString(16)}:${JSON.stringify(value)}\n`).join('')
 
+test('accepts compact metadata JSON while rejecting unrelated or malformed records', () => {
+  assert.deepEqual(parseBookFinder(JSON.stringify(expected), isbn), expected)
+  assert.equal(parseBookFinder(JSON.stringify({ ...expected, isbn: '9782070360024' }), isbn), null)
+  assert.equal(parseBookFinder(JSON.stringify({ ...expected, source: 'other' }), isbn), null)
+  assert.equal(parseBookFinder('{broken', isbn), null)
+  assert.equal(parseBookFinder(JSON.stringify({ isbn, source: 'bookfinder' }), isbn), null)
+  assert.equal(parseBookFinder(JSON.stringify({ ...expected, untrustedField: 'ignored' }), isbn).untrustedField, undefined)
+})
+
 test('parses the supplied real HTML and streamed Flight without executing scripts', () => {
   assert.deepEqual(parseBookFinder(html, isbn), expected)
   assert.deepEqual(parseBookFinder(html.replace('</body>', '<script>globalThis.bookfinderExecuted = true</script></body>'), isbn), expected)

@@ -5,7 +5,7 @@ import Icon from './Icon'
 import { pushBackHandler } from '../platform'
 import { useUnreadCount } from '../notifications'
 import { cfg } from '../config'
-import { tx, txn } from '../i18n'
+import { tx, txn, lang } from '../i18n'
 
 // One UI page: large title area, then a compact bar that appears when scrolling.
 export function Page({ title, sub, onTitleClick, back, actions, children, heroExtra }) {
@@ -183,7 +183,7 @@ export function timeAgo(t) {
   if (s < 60) return tx("just now")
   if (s < 3600) return tx("{0} min ago", [Math.round(s / 60)])
   if (s < 86400) return tx("{0} h ago", [Math.round(s / 3600)])
-  return new Date(t).toLocaleDateString()
+  return new Date(t).toLocaleDateString(lang, { day: '2-digit', month: '2-digit', year: 'numeric' })
 }
 
 // Bell for internal notifications, with the unread count.

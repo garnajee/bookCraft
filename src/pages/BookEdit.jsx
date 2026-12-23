@@ -10,7 +10,8 @@ import CoverCropper from '../components/CoverCropper'
 import { lookupIsbn } from '../api/books'
 import { shrinkImage } from '../io/formats'
 import { isValidIsbn, cleanIsbn, to13 } from '../isbn'
-import { tx } from '../i18n'
+import { tx, lang } from '../i18n'
+import { formatBookDate, normalizeBookDate } from '../dates'
 
 export const DRAFT_KEY = 'biblio.draft'
 
@@ -64,6 +65,7 @@ export default function BookEdit() {
     const isbn = cleanIsbn(b.isbn)
     const split = (t) => t.split(',').map((x) => x.trim()).filter(Boolean)
     const { authorsText, shelvesText, ...rest } = b
+    rest.publishedDate = normalizeBookDate(rest.publishedDate, lang)
     const saved = await saveBook({ ...rest, authors: authorsText != null ? split(authorsText) : b.authors, shelves: shelvesText != null ? split(shelvesText) : b.shelves, anthology: (b.anthology || []).map((x) => x.trim()).filter(Boolean), isbn: isValidIsbn(isbn) ? to13(isbn) : b.isbn, libraryId: b.libraryId || lib.id })
     const before = id ? myData(await db.books.get(saved.id)) : myData(null)
     if (JSON.stringify(before) !== JSON.stringify(mine)) await setMyData(saved, mine)
@@ -113,7 +115,7 @@ export default function BookEdit() {
       <Card>
         <div className="field-grid">
           <Field label={tx("Publisher")} value={b.publisher} onChange={set('publisher')} />
-          <Field label={tx("Date")} value={b.publishedDate} onChange={set('publishedDate')} placeholder={tx("YYYY-MM-DD")} />
+          <Field label={tx("Date")} value={formatBookDate(b.publishedDate, lang)} onChange={set('publishedDate')} placeholder={tx(lang === 'fr-FR' ? 'DD/MM/YYYY' : 'MM/DD/YYYY')} />
           <Field label={tx("Pages")} value={b.pages} onChange={set('pages')} inputMode="numeric" />
           <Field label={tx("Format")} value={b.format} onChange={set('format')} options={['', tx("Paperback"), tx("Hardcover"), tx("Pocket"), tx("Comic"), 'Ebook', tx("Audiobook"), tx("Magazine"), tx("Other")]} />
           <Field label={tx("Genre")} value={b.genre} onChange={set('genre')} />

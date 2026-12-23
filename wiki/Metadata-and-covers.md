@@ -41,14 +41,26 @@ renewal; simultaneous requests share the renewal. A later challenge triggers ano
 renewal pauses requests for five minutes; no CAPTCHA puzzle interaction is automated.
 
 The helper listens only on `127.0.0.1:8081` inside the container; Nginx exposes only the validated ISBN routes at
-`/bookfinder-proxy/`. It caches public metadata HTML for five minutes, bounded to 64 entries and 8 MiB. The app's
+`/bookfinder-proxy/`. It extracts a compact JSON record from the HTML/Flight data and caches that JSON for five minutes, bounded to 64 entries and 8 MiB. The browser never downloads the BookFinder page HTML. The app's
 24-hour metadata cache remains independent. A cold renewal has a 28-second client budget, while a scan with an
 available alternative source still waits no more than 400 ms for additional fields.
 
-Android can use the same helper: in **Settings › Developer options › BookFinder**, enter the Docker server URL
-followed by `/bookfinder-proxy` (for example `https://books.example.com/bookfinder-proxy`). Without this setting,
-Android uses direct `CapacitorHttp` with its platform cookie jar and falls back when a challenge is required.
+Android is independent: its native BookFinder plugin uses direct HTTPS requests and the phone's cookie jar.
+On an expired challenge, it creates an isolated system WebView with no app bridge, loads BookFinder's normal
+JavaScript, then destroys that WebView as soon as the renewed token is available. The response is parsed locally
+into the same compact JSON record. No Docker URL, Python runtime, bundled browser or additional JS engine is
+required in the APK. Renewal is bounded to 15 seconds and stops when the app is paused. Idle lookups perform no
+periodic WebView polling. Android retains only the app's normal WebView after renewal.
+
+MicroQuickJS was evaluated but is not used: its restricted JS environment has no browser DOM, fetch, Promise or
+WebAssembly globals, so it is not a drop-in environment for the browser challenge.
 Purely static deployments need a same-origin relay because of browser CORS restrictions.
+
+## Publication dates
+
+Complete dates display as **DD/MM/YYYY** in French and **MM/DD/YYYY** in English, including record editing
+and source comparison. Year-only and year/month metadata retain that precision. Dates are normalized to ISO for
+storage, backups and exports; changing the interface language does not reinterpret or rewrite stored dates.
 
 ## Covers
 

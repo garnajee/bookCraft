@@ -724,5 +724,22 @@
   "Each ISBN is checked (check digit), converted to ISBN-13, then the record and cover are fetched from Google Books, Open Library and BookFinder in your preferred order. ISBNs that cannot be found are listed at the end.": "Chaque ISBN est vérifié (clé de contrôle), converti en ISBN-13, puis la fiche et la couverture sont récupérées sur Google Books, Open Library et BookFinder dans votre ordre de préférence. Les ISBN introuvables sont listés à la fin.",
   "Missing fields are completed by the other sources and every cover is verified before being kept. On a book: Edit › “Choose the information source”.": "Les champs manquants sont complétés par les autres sources et chaque couverture est vérifiée avant d’être conservée. Sur un livre : Modifier › « Choisir la source des informations ».",
   "Title, authors and cover via Google Books, Open Library and BookFinder": "Titre, auteurs et couverture via Google Books, Open Library et BookFinder",
-  "Uses your preferred information source, completed by the others": "Utilise votre source d’informations préférée, complétée par les autres"
+  "Uses your preferred information source, completed by the others": "Utilise votre source d’informations préférée, complétée par les autres",
+  "DD/MM/YYYY": "JJ/MM/AAAA",
+  "MM/DD/YYYY": "MM/JJ/AAAA",
+  "Import/export wiki": "Wiki import/export",
+  "Downloading update: {0}%": "Téléchargement de la mise à jour : {0} %",
+  "Downloading update…": "Téléchargement de la mise à jour…",
+  "Update ready to install": "Mise à jour prête à installer",
+  "Allow BookCraft to install updates": "Autorisez BookCraft à installer les mises à jour",
+  "Confirm the update in Android": "Confirmez la mise à jour dans Android",
+  "Installing update…": "Installation de la mise à jour…",
+  "Update verification failed. Check the configured source.": "Échec de vérification de la mise à jour. Vérifiez la source configurée.",
+  "Update failed. Tap to retry.": "Échec de la mise à jour. Touchez pour réessayer.",
+  "Allow": "Autoriser",
+  "Install": "Installer",
+  "Retry": "Réessayer",
+  "Update": "Mettre à jour",
+  "Automatic app updates": "Mises à jour automatiques de l’application",
+  "Download and install updates from the configured source. No APK file to manage.": "Télécharge et installe les mises à jour depuis la source configurée. Aucun fichier APK à gérer."
 }
