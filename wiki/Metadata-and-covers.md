@@ -29,15 +29,26 @@ BookFinder is queried by ISBN only, in the app language (French or English). Tex
 and Open Library. Successful metadata responses are cached in memory for up to 24 hours, with at most 200 entries;
 concurrent requests for the same ISBN and language share one request. Restarting the app clears this cache.
 
-The Android app uses `CapacitorHttp`; Docker provides a relay restricted to BookFinder's host. BookFinder is
-unavailable on a purely static deployment without a relay because of browser CORS restrictions; Google Books,
-Open Library and the existing cover fallbacks remain available.
+Docker includes a local Python helper using a persistent `curl_cffi` session and a stable, ordinary Chrome
+User-Agent. Its connection and anonymous cookie jar are reused across ISBN requests, with real cookie expiry
+preserved. Application cookies and credentials are never forwarded to BookFinder, and upstream tokens are never
+sent to the app. No cookie file or browser profile is persisted.
 
-Cookies issued by BookFinder are retained by the platform and reused while valid. An ordinary HTTP 401/403
-response outside a challenge triggers at most one session refresh and retry. A WAF challenge (including HTTP 202)
-suspends BookFinder requests for five minutes and leaves the other sources available. HTTP requests alone cannot
-guarantee creation or renewal of an AWS WAF challenge token. No cookie or token from a user's captured request is
-embedded in the app.
+When BookFinder returns an AWS WAF challenge (HTTP 202), the helper launches Chromium headless shell to load
+the actual BookFinder page and run its normal JavaScript. It transfers the resulting cookies into the same
+`curl_cffi` session, closes the browser/driver, and retries the original request once. Chromium runs only during
+renewal; simultaneous requests share the renewal. A later challenge triggers another renewal. A CAPTCHA or failed
+renewal pauses requests for five minutes; no CAPTCHA puzzle interaction is automated.
+
+The helper listens only on `127.0.0.1:8081` inside the container; Nginx exposes only the validated ISBN routes at
+`/bookfinder-proxy/`. It caches public metadata HTML for five minutes, bounded to 64 entries and 8 MiB. The app's
+24-hour metadata cache remains independent. A cold renewal has a 28-second client budget, while a scan with an
+available alternative source still waits no more than 400 ms for additional fields.
+
+Android can use the same helper: in **Settings › Developer options › BookFinder**, enter the Docker server URL
+followed by `/bookfinder-proxy` (for example `https://books.example.com/bookfinder-proxy`). Without this setting,
+Android uses direct `CapacitorHttp` with its platform cookie jar and falls back when a challenge is required.
+Purely static deployments need a same-origin relay because of browser CORS restrictions.
 
 ## Covers
 

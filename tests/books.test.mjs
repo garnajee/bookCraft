@@ -67,6 +67,21 @@ test('ISBN candidates include the real BookFinder record and cache it for backgr
   assert.match(requests.find((url) => url.startsWith('/bookfinder-proxy/')), /language=FR/)
 })
 
+test('changing the BookFinder relay immediately clears the previous relay backoff', async () => {
+  settings({ metaSource: 'bookfinder', lang: 'fr-FR', bookfinderProxy: '/unavailable-relay' })
+  const requests = []
+  globalThis.fetch = async (url) => {
+    requests.push(String(url))
+    if (String(url).startsWith('/unavailable-relay/')) return new Response('', { status: 202 })
+    if (String(url).startsWith('/new-relay/')) return new Response(fixture)
+    return new Response('{}')
+  }
+  assert.equal((await books.candidatesByIsbn(ISBN)).bookfinder, null)
+  settings({ metaSource: 'bookfinder', lang: 'fr-FR', bookfinderProxy: '/new-relay' })
+  assert.equal((await books.candidatesByIsbn(ISBN)).bookfinder.source, 'bookfinder')
+  assert.equal(requests.filter((url) => url.startsWith('/new-relay/')).length, 1)
+})
+
 test('a slow preferred provider does not delay a successful fallback until its response', async () => {
   settings({ metaSource: 'bookfinder', lang: 'en-US', bookfinderProxy: '/bookfinder-proxy' })
   let release

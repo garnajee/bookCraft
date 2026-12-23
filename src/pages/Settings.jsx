@@ -190,6 +190,7 @@ export default function Settings() {
       googleBooksKey: getSettings().googleBooksKey || '', onedriveClientId: cfg('onedriveClientId'), googleClientId: cfg('googleClientId'),
       dropboxAppKey: cfg('dropboxAppKey'), googlePickerKey: getSettings().googlePickerKey || '', googleNativeClientId: cfg('googleNativeClientId'),
       docsUrl: getSettings().docsUrl || '', notificationsUrl: getSettings().notificationsUrl || '', githubRepo: getSettings().githubRepo || '',
+      bookfinderProxy: getSettings().bookfinderProxy || '',
     })
     setKeys(true)
   }
@@ -368,6 +369,10 @@ export default function Settings() {
           <Label>{tx("Google Books")}</Label>
           <div className="dev-group"><div className="hint">{tx("Book search and metadata.")}</div>
             <Field label={tx("Google Books API key (overrides the built-in key)")} value={k.googleBooksKey} onChange={(v) => setK({ ...k, googleBooksKey: v })} />
+          </div>
+          <Label>BookFinder</Label>
+          <div className="dev-group"><div className="hint">{tx("On Android, use your BookCraft Docker address followed by /bookfinder-proxy to enable automatic session renewal.")}</div>
+            <Field label={tx("BookFinder server URL (optional)")} value={k.bookfinderProxy} onChange={(v) => setK({ ...k, bookfinderProxy: v.trim() })} placeholder="https://books.example.com/bookfinder-proxy" />
           </div>
           <Label>{tx("OneDrive")}</Label>
           <div className="dev-group"><div className="hint">{tx("Sync through Microsoft OneDrive.")}</div>

@@ -717,6 +717,8 @@
   "” will be removed from the library": " » sera retiré de la bibliothèque",
   "Asking the book information sources…": "Interrogation des sources d’informations sur le livre…",
   "BookFinder first": "BookFinder d’abord",
+  "BookFinder server URL (optional)": "Adresse du serveur BookFinder (facultatif)",
+  "On Android, use your BookCraft Docker address followed by /bookfinder-proxy to enable automatic session renewal.": "Sur Android, indiquez l’adresse de votre serveur BookCraft Docker suivie de /bookfinder-proxy pour activer le renouvellement automatique de session.",
   "Compare information sources": "Comparer les sources d’informations",
   "Compare information sources and choose the cover": "Comparer les sources d’informations et choisir la couverture",
   "Each ISBN is checked (check digit), converted to ISBN-13, then the record and cover are fetched from Google Books, Open Library and BookFinder in your preferred order. ISBNs that cannot be found are listed at the end.": "Chaque ISBN est vérifié (clé de contrôle), converti en ISBN-13, puis la fiche et la couverture sont récupérées sur Google Books, Open Library et BookFinder dans votre ordre de préférence. Les ISBN introuvables sont listés à la fin.",

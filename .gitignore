@@ -16,4 +16,5 @@ android/app/src/main/assets/capacitor.plugins.json
 android/capacitor-cordova-android-plugins
 android/local.properties
 .i18n
+__pycache__/
 EXPORT.md
