@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Sheet, Spinner, Label } from './Ui'
 import Cover from './Cover'
-import { candidatesByIsbn, searchBooks, SOURCES, sourceOrder, olCoverByIsbn } from '../api/books'
+import { candidatesByIsbn, searchBooks, SOURCES, sourceOrder, olCoverByIsbn, abeCoverByIsbn } from '../api/books'
 import { verifyCover } from '../covers'
 import { isValidIsbn, cleanIsbn, to13 } from '../isbn'
 import { tx } from '../i18n'
@@ -38,7 +38,7 @@ export default function MetaSourceSheet({ open, onClose, book, onApply }) {
       const sel = {}
       for (const [k] of FIELDS) sel[k] = sources.find((s) => show(c[s]?.[k])) || null
       setPick(sel)
-      const urls = [...new Set([book.cover, ...sources.flatMap((s) => c[s]?.covers || [c[s]?.cover]), isValidIsbn(isbn) ? olCoverByIsbn(to13(isbn)) : ''].filter(Boolean))]
+      const urls = [...new Set([book.cover, ...sources.flatMap((s) => c[s]?.covers || [c[s]?.cover]), isValidIsbn(isbn) ? abeCoverByIsbn(to13(isbn)) : '', isValidIsbn(isbn) ? olCoverByIsbn(to13(isbn)) : ''].filter(Boolean))]
       const ok = []
       for (const u of urls) if (await verifyCover(u)) ok.push(u)
       if (!alive) return

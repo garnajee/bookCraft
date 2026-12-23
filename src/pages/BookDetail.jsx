@@ -7,13 +7,23 @@ import { db, useLive, saveBook, deleteBook, myData, setMyData, othersData, avera
 import { displayName } from '../profile'
 import LoanSheet from '../components/LoanSheet'
 import { download } from '../io/formats'
-import { tx, txn } from '../i18n'
+import { tx, txn, lang } from '../i18n'
+import { cleanIsbn, to13, isValidIsbn } from '../isbn'
 
 // Google Books page: by ISBN, else the Google volume id when the record came from Google, else a book search.
 export function googleBooksUrl(book) {
   if (book.isbn) return `https://books.google.com/books?vid=ISBN${encodeURIComponent(book.isbn)}`
   if (book.source === 'google' && book.sourceId) return `https://books.google.com/books?id=${encodeURIComponent(book.sourceId)}`
   return `https://www.google.com/search?tbm=bks&q=${encodeURIComponent([book.title, book.authors?.[0]].filter(Boolean).join(' '))}`
+}
+
+// BookFinder price comparison page for the ISBN, in the app language (FR: EUR/France, EN: USD/US).
+export function bookFinderUrl(book) {
+  const c = cleanIsbn(book.isbn || '')
+  if (!isValidIsbn(c)) return ''
+  const i = to13(c)
+  const [l, cur, dest] = lang === 'fr-FR' ? ['FR', 'EUR', 'FR'] : ['EN', 'USD', 'US']
+  return `https://www.bookfinder.com/isbn/${i}/?isbn=${i}&language=${l}&currency=${cur}&destination=${dest}`
 }
 
 export default function BookDetail() {
@@ -144,6 +154,7 @@ export default function BookDetail() {
         <Row icon="search" color="#3e7bfa" title={tx("Find other books by this author")} onClick={() => navigate(`/add?mode=search&q=${encodeURIComponent('inauthor:' + (book.authors?.[0] || ''))}`)} />
         {book.series && <Row icon="library" color="#9b51e0" title={tx("Complete the series")} onClick={() => navigate(`/add?mode=search&q=${encodeURIComponent(book.series)}`)} />}
         <Row icon="globe" color="#3e7bfa" title={tx("View on Google Books")} onClick={() => window.open(googleBooksUrl(book), '_blank', 'noopener')} />
+        {bookFinderUrl(book) && <Row icon="globe" color="#3e7bfa" title={tx("View on BookFinder")} onClick={() => window.open(bookFinderUrl(book), '_blank', 'noopener')} />}
         {book.isbn && <Row icon="globe" color="#24a148" title={tx("View on Open Library")} onClick={() => window.open(`https://openlibrary.org/isbn/${book.isbn}`, '_blank')} />}
       </Sheet>
 

@@ -21,7 +21,7 @@ then runs in the background.
 
 There is always a cover: a verified image, otherwise a generated cover (gradient + title + author).
 
-Order tried: saved cover, other images from the sources, Open Library by ISBN. An image is rejected if it returns 404 or is
+Order tried: saved cover, other images from the sources, AbeBooks by ISBN (`pictures.abebooks.com`), Open Library by ISBN. An image is rejected if it returns 404 or is
 tiny (“no cover” image). A temporary network error is retried (3 times). Images only load when they come near the screen.
 
 Taking a cover photo: the 4 corners of the book are detected automatically, can be adjusted with a magnifier, then the

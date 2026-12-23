@@ -35,6 +35,7 @@ async function gbJson(url) {
 export const SOURCES = { google: 'Google Books', openlibrary: 'Open Library' }
 export const sourceOrder = () => (getSettings().metaSource === 'openlibrary' ? ['openlibrary', 'google'] : ['google', 'openlibrary'])
 
+export const abeCoverByIsbn = (isbn) => { const c = cleanIsbn(isbn); return c.length === 13 && isValidIsbn(c) ? `https://pictures.abebooks.com/isbn/${c}.jpg` : '' }
 export const olCoverByIsbn = (isbn, size = 'M') => `https://covers.openlibrary.org/b/isbn/${cleanIsbn(isbn)}-${size}.jpg?default=false`
 export const olCoverById = (id, size = 'M') => `https://covers.openlibrary.org/b/id/${id}-${size}.jpg?default=false`
 
@@ -107,7 +108,7 @@ async function openLibraryByIsbn(isbn) {
   const j = await getJson(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`)
   const d = j[`ISBN:${isbn}`]
   if (!d) return null
-  const covers = [d.cover?.medium, d.cover?.large, olCoverByIsbn(isbn)].filter(Boolean)
+  const covers = [d.cover?.medium, d.cover?.large].filter(Boolean)
   return clean({
     title: d.title, subtitle: d.subtitle, authors: (d.authors || []).map((a) => a.name),
     publisher: (d.publishers || [])[0]?.name, publishedDate: d.publish_date,
@@ -144,7 +145,7 @@ export async function mergeCandidates(cands, order = sourceOrder(), isbn = '') {
   for (const r of [...recs].reverse()) for (const [k, v] of Object.entries(r)) if (k !== 'covers') out[k] = v
   out.source = recs[0].source
   const coverUrls = recs.flatMap((r) => r.covers || [r.cover])
-  if (isbn) coverUrls.push(olCoverByIsbn(isbn))
+  if (isbn) coverUrls.push(abeCoverByIsbn(isbn), olCoverByIsbn(isbn))
   out.cover = await firstValidCover(coverUrls)
   if (!out.cover) delete out.cover
   if (isbn) out.isbn = isbn
@@ -166,7 +167,7 @@ export async function lookupIsbnFast(raw) {
   if (!recs.length) return null
   const out = {}
   for (const r of [...recs].reverse()) for (const [k, v] of Object.entries(r)) out[k] = v
-  out.covers = [...new Set([...recs.flatMap((r) => r.covers || [r.cover]), olCoverByIsbn(isbn)].filter(Boolean))]
+  out.covers = [...new Set([...recs.flatMap((r) => r.covers || [r.cover]), abeCoverByIsbn(isbn), olCoverByIsbn(isbn)].filter(Boolean))]
   out.cover = out.covers[0]
   out.isbn = isbn
   return out
@@ -209,7 +210,7 @@ export function fromOpenLibraryDoc(d, lang3 = '') {
   const ed = lang3 ? (d.editions?.docs || []).find((e) => (e.language || []).includes(lang3)) : null
   const isbns = ed ? ed.isbn || [] : d.isbn || []
   const isbn = isbns.find((i) => i.length === 13) || isbns[0] || (ed ? '' : d.availability?.isbn || d.editions?.docs?.[0]?.availability?.isbn) || ''
-  const covers = [ed?.cover_i ? olCoverById(ed.cover_i) : '', isbn ? olCoverByIsbn(isbn) : '', d.cover_i ? olCoverById(d.cover_i) : ''].filter(Boolean)
+  const covers = [ed?.cover_i ? olCoverById(ed.cover_i) : '', isbn ? abeCoverByIsbn(isbn) : '', isbn ? olCoverByIsbn(isbn) : '', d.cover_i ? olCoverById(d.cover_i) : ''].filter(Boolean)
   return clean({
     title: ed?.title || d.title, authors: d.author_name || [], publishedDate: d.first_publish_year,
     publisher: ed?.publisher?.[0] || (d.publisher || [])[0], pages: d.number_of_pages_median,

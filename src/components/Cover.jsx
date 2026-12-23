@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, memo } from 'react'
-import { olCoverByIsbn } from '../api/books'
+import { olCoverByIsbn, abeCoverByIsbn } from '../api/books'
 import { getCover, cachedCover, peekCover, warmCovers } from '../covers'
 import { tx } from '../i18n'
 
@@ -18,7 +18,7 @@ export default function Cover(props) {
 // Books not in the library (trending, search): the browser loads the image straight away, in parallel,
 // starting with those on screen; a missing or empty image moves on to the next source.
 function DirectCover({ book, badge, badgeLeft, badgeOk, eager }) {
-  const candidates = [...new Set([book.cover, ...(book.covers || []), book.isbn ? olCoverByIsbn(book.isbn) : null].filter(Boolean))]
+  const candidates = [...new Set([book.cover, ...(book.covers || []), book.isbn ? abeCoverByIsbn(book.isbn) : null, book.isbn ? olCoverByIsbn(book.isbn) : null].filter(Boolean))]
   const [idx, setIdx] = useState(0)
   const [loaded, setLoaded] = useState(false)
   // A copy already on the device is shown at once; otherwise the browser loads the original.
@@ -75,7 +75,7 @@ function CachedCover({ book, badge, badgeLeft, badgeOk, eager }) {
     if (!visible) return
     let alive = true
     setState('loading')
-    const candidates = [...new Set([book.cover, ...(book.covers || []), book.isbn ? olCoverByIsbn(book.isbn) : null].filter(Boolean))]
+    const candidates = [...new Set([book.cover, ...(book.covers || []), book.isbn ? abeCoverByIsbn(book.isbn) : null, book.isbn ? olCoverByIsbn(book.isbn) : null].filter(Boolean))]
     ;(async () => {
       for (const url of candidates) {
         for (let attempt = 0; attempt < 3; attempt++) {
