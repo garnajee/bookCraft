@@ -26,7 +26,7 @@ While the Google consent screen is in “Testing” mode, add every Google accou
 ## Choosing the location
 
 After signing in: official picker (OneDrive, Google Drive) or the built-in browser, which can create folders.
-To share, the library must be in a **dedicated folder** (that folder is what gets shared).
+Nextcloud QR invitations share **only the library file**. Other providers share the containing folder, which must be dedicated to the library.
 
 ### A library already exists in the folder
 
@@ -56,10 +56,32 @@ the id tells them apart. To be the same person on the phone and the website: Set
 
 ## Sharing a library
 
-1. The creator turns on sync in a dedicated folder.
-2. Settings › the library › Share: **Add a follower** (email of the Microsoft/Google/Dropbox account, or Nextcloud username),
-   or a Nextcloud **share link** (no account needed). Permissions: read and write, or read only.
-3. The creator sends the **invitation code** (`BIB1.…`); the follower pastes it in Settings › Join a shared library.
+### Nextcloud / compatible ownCloud: join by QR, without an account
+
+1. The owner configures WebDAV/Nextcloud and enables sync for the library.
+2. Settings › the library › Share › **Create a QR invitation**. Enter a name for this access (for example “Marie’s phone”) and select read/write or read-only.
+3. The other person opens **Join a shared library**, scans the QR and taps **Join the library**. They need no Nextcloud account or WebDAV configuration. Pasting the `BIB1.…` code also works.
+
+Each invitation creates a separate password-protected public share of **only the library file**, using the server’s OCS API. It grants no access to the owner’s account, other libraries or folders. Give each person their own QR code; anyone holding a copy can use that particular access.
+
+The owner controls each access separately:
+
+- **Pause** changes the share password on Nextcloud, stopping requests with the invitation’s credentials.
+- **Resume** restores those credentials: the same QR works again, without rescanning.
+- **Revoke** deletes the server share permanently. The old QR no longer works; a new invitation is needed.
+- A revoked row can then be removed from the list. An unsuccessful server operation never appears as a successful revocation.
+
+The app checks access during sync. A rejected access becomes read-only locally and shows its unavailable status. Automatic retries stop after an access refusal to avoid triggering Nextcloud’s IP-based protection. After the owner resumes access, use **Sync now** to recover without rescanning. Books previously downloaded remain on the device; revocation cannot erase an existing copy.
+
+Read-only invitations never upload the database. Personal reading/ratings can be kept locally, but are not published by a read-only access. A missing remote file is never recreated by a follower.
+
+Invitation tokens/passwords and pause/resume administration state are stored only in the owner’s local sync configuration and in the recipient’s invitation/configuration, never in the shared database. The owner’s WebDAV password is never included in an invitation. Keep the owner app’s data to retain QR redisplay and pause/resume controls; restored owner devices can revoke listed shares with their original Nextcloud account. Active accesses must be revoked before moving/disconnecting sync or deleting the owner’s local library.
+
+A plain WebDAV server without a compatible OCS sharing API can still synchronize, but cannot create or manage these invitations. Nextcloud must allow password-protected public shares and editing for write access. On Android requests are native; on the website, CORS or the Docker relay must allow the owner’s Nextcloud server (see below). No Docker address is required on Android.
+
+### Other providers and older invitations
+
+Microsoft/Google/Dropbox invites still use the recipient’s cloud account and the existing folder sharing flow. Existing `BIB1.…` codes remain readable. New Nextcloud invitations use the same QR format, with restricted public DAV credentials.
 
 ## Sync file format
 

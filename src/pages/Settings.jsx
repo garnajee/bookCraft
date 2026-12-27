@@ -9,6 +9,7 @@ import { useUnreadCount, checkGithubRelease } from '../notifications'
 import UpdateBanner, { useUpdate, openUpdate, useUpdaterState, updateStatus } from '../components/UpdateBanner'
 import { feedback, isNative } from '../platform'
 import { APP_VERSION } from '../config'
+import { hasActiveAccess } from '../sync/invitations'
 import Icon from '../components/Icon'
 import { useLive, db, createLibrary, updateLibrary, deleteLibrary, setCurrentLibraryId, getCurrentLibraryId, pickColor } from '../db'
 import { PROVIDER_INFO, isConnected, getProvider, getDavAccount, setDavAccount } from '../sync/providers'
@@ -319,6 +320,7 @@ export default function Settings() {
             <Row icon="trash" color="#e5484d" danger title={sel.role === 'follower' ? tx("Leave this library") : tx("Delete from this device")}
               sub={sel.sync ? tx("The file in the cloud is kept") : tx("The books will be lost")}
               onClick={async () => {
+                if (sel.role !== 'follower' && hasActiveAccess(sel)) return toast(tx('Revoke active sharing accesses before deleting this library from the owner’s device.'))
                 if (libs.length < 2) return toast(tx("Keep at least one library"))
                 if (!confirm(tx("Delete “{0}” from this device?", [sel.name]))) return
                 await deleteLibrary(sel.id)

@@ -12,6 +12,7 @@ import { syncLibrary, makeInvite, readInvite, decodeSyncFile } from '../sync/eng
 import { useAccounts, WebDavSheet } from './Settings'
 import { displayName, me } from '../profile'
 import { tx } from '../i18n'
+import { accessInvite, createLibraryAccess, changeLibraryAccess, joinLibrary } from '../sync/sharing'
 
 const PENDING_CODE = 'biblio.join.code'
 const isRoot = (f) => !f || f.id === '' || f.id === 'root' || f.path === '' || f.path === '/'
@@ -32,6 +33,7 @@ function Owner({ libId }) {
   const [role, setRole] = useState('write')
   const [busy, setBusy] = useState(false)
   const [code, setCode] = useState('')
+  const [qrAccess, setQrAccess] = useState(false)
 
   if (lib === undefined) return null
   if (!lib) return <Page title={tx("Sharing")} back="/settings"><Empty title={tx("Library not found")} /></Page>
@@ -42,6 +44,12 @@ function Owner({ libId }) {
         <Card>
           <Row icon="user" color="#24a148" title={lib.owner || tx("Owner")} sub={tx("Owner: the database is saved in their cloud")} />
           <Row icon="cloud" color={PROVIDER_INFO[lib.sync?.provider]?.color} title={PROVIDER_INFO[lib.sync?.provider]?.label || '—'} sub={lib.readOnly ? tx("Read-only access") : tx("You can add and edit books")} />
+          {lib.sync?.accessBlocked && <Row icon="close" color="#e5484d" title={tx('Shared access is unavailable: it may be paused, revoked or expired.')} sub={tx('Ask the owner to resume your access or send a new invitation.')} />}
+          <Row icon="refresh" color="#3e7bfa" title={busy ? tx('Syncing…') : tx('Sync now')} disabled={busy} onClick={async () => {
+            setBusy(true)
+            try { await syncLibrary(lib.id); toast(tx('Synced')) } catch (e) { toast(e.message) }
+            setBusy(false)
+          }} />
         </Card>
         <Members lib={lib} />
         {lib.followers?.length > 0 && (
@@ -58,29 +66,50 @@ function Owner({ libId }) {
   const p = s ? getProvider(s.provider, s.creds) : null
   const isDav = s?.provider === 'webdav'
 
-  const share = async (publicLink) => {
+  const share = async () => {
     setBusy(true)
     try {
       if (!s.file) await syncLibrary(lib.id)
       const fresh = await db.libraries.get(lib.id)
-      const r = await p.share(fresh.sync.folder, fresh.sync.file, publicLink ? '' : who.trim(), role)
-      const follower = { who: publicLink ? tx("Public link") : who.trim(), role, permissionId: r.permissionId || '', addedAt: now(), via: fresh.sync.provider }
+      const r = await p.share(fresh.sync.folder, fresh.sync.file, who.trim(), role)
+      const follower = { who: who.trim(), role, permissionId: r.permissionId || '', addedAt: now(), via: fresh.sync.provider }
       const followers = [...(fresh.followers || []).filter((f) => f.who !== follower.who), follower]
       await updateLibrary(lib.id, { followers })
-      const extra = { role }
-      if (publicLink && r.token) extra.publicDav = { url: `${r.server}/public.php/webdav/`, user: r.token }
-      setCode(makeInvite({ ...fresh, followers }, extra))
+      setCode(makeInvite({ ...fresh, followers }, { role }))
       setAdd(false)
       setWho('')
-      toast(publicLink ? tx("Share link created") : tx("{0} has been invited", [follower.who]))
+      toast(tx("{0} has been invited", [follower.who]))
     } catch (e) { toast(e.message) }
     setBusy(false)
   }
 
   const remove = async (f) => {
     if (!confirm(tx("Remove {0} from the library?", [f.who]))) return
-    try { await p.unshare(s.folder, f.permissionId) } catch (e) { toast(tx("Access must also be removed from {0} : {1}", [PROVIDER_INFO[s.provider].label, e.message])) }
-    await updateLibrary(lib.id, { followers: (lib.followers || []).filter((x) => x.who !== f.who) })
+    setBusy(true)
+    try {
+      await p.unshare(s.folder, f.permissionId)
+      await updateLibrary(lib.id, { followers: (lib.followers || []).filter((x) => x.permissionId !== f.permissionId) })
+    } catch (e) { toast(e.message) }
+    setBusy(false)
+  }
+
+  const manage = async (f, action) => {
+    if (action === 'revoke' && !confirm(tx('Revoke access for {0}? This QR code will stop working permanently.', [f.who]))) return
+    setBusy(true)
+    try {
+      await changeLibraryAccess(lib.id, f.accessId, action)
+      toast(tx(action === 'pause' ? 'Access paused' : action === 'resume' ? 'Access resumed' : 'Access removed'))
+    } catch (e) { toast(e.message) }
+    setBusy(false)
+  }
+
+  const createQr = async () => {
+    setBusy(true)
+    try {
+      setCode(await createLibraryAccess(lib.id, who, role))
+      setQrAccess(false); setWho('')
+    } catch (e) { toast(e.message) }
+    setBusy(false)
   }
 
   const shareCode = async (c) => {
@@ -97,7 +126,7 @@ function Owner({ libId }) {
         </Empty>
       ) : (
         <>
-          {isRoot(s.folder) && (
+          {!isDav && isRoot(s.folder) && (
             <Card pad><div className="muted">{tx("To share, the library must be in a dedicated folder (not at the root of your cloud), because that folder is what gets shared.")}</div>
               <button className="btn primary mt" onClick={() => navigate(`/cloud?lib=${lib.id}`)}>{tx("Choose a folder")}</button></Card>
           )}
@@ -105,23 +134,36 @@ function Owner({ libId }) {
           <Card>
             <Row icon="user" color={lib.color} title={lib.owner || tx("You")} sub={tx("Owner · database saved in your cloud")} />
             {(lib.followers || []).map((f) => (
-              <Row key={f.who} icon={f.who === tx("Public link") ? 'link' : 'user'} color="#24a148" title={f.who}
-                sub={`${f.role === 'read' ? tx("Read only") : tx("Read and write")} · since ${new Date(f.addedAt).toLocaleDateString()}`}
-                end={<button className="icon-btn" aria-label={`Remove ${f.who}`} onClick={() => remove(f)}><Icon name="close" /></button>} />
+              <Row key={f.accessId || f.permissionId || f.who} icon={f.kind === 'link' ? 'link' : 'user'} color={f.state === 'active' || !f.state ? '#24a148' : '#8e8e93'} title={f.who}
+                sub={`${f.role === 'read' ? tx("Read only") : tx("Read and write")} · ${tx(f.state === 'paused' ? 'Paused' : f.state === 'revoked' ? 'Revoked' : 'Active')}`}
+                end={f.kind === 'link' ? <div className="btn-row" style={{ gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                  {f.state === 'active' && s.shareLinks?.[f.accessId] && <button className="btn text" disabled={busy} aria-label={tx('QR code for {0}', [f.who])} onClick={() => { try { setCode(accessInvite(lib, f.accessId)) } catch (e) { toast(e.message) } }}>QR</button>}
+                  {f.state !== 'revoked' && s.shareLinks?.[f.accessId] && <button className="btn text" disabled={busy} aria-label={tx(f.state === 'paused' ? 'Resume access for {0}' : 'Pause access for {0}', [f.who])} onClick={() => manage(f, f.state === 'paused' ? 'resume' : 'pause')}>{tx(f.state === 'paused' ? 'Resume' : 'Pause')}</button>}
+                  <button className="btn text" disabled={busy} aria-label={tx(f.state === 'revoked' ? 'Remove access for {0}' : 'Revoke access for {0}', [f.who])} onClick={() => manage(f, f.state === 'revoked' ? 'remove' : 'revoke')}>{tx(f.state === 'revoked' ? 'Delete' : 'Revoke')}</button>
+                </div> : <button className="icon-btn" disabled={busy} aria-label={`Remove ${f.who}`} onClick={() => remove(f)}><Icon name="close" /></button>} />
             ))}
-            <Row icon="plus" color="#3e7bfa" title={tx("Add a follower")} onClick={() => setAdd(true)} disabled={isRoot(s.folder)} />
-            {isDav && <Row icon="link" color="#0082c9" title={tx("Create a share link (no account needed)")} sub={tx("Nextcloud: the follower does not need an account")} onClick={() => share(true)} disabled={isRoot(s.folder) || busy} />}
+            {isDav ? <Row icon="scan" color="#0082c9" title={tx('Create a QR invitation')} sub={tx('A separate access for each person. No cloud account needed to join.')} onClick={() => { setWho(''); setRole('write'); setQrAccess(true) }} disabled={busy} />
+              : <Row icon="plus" color="#3e7bfa" title={tx("Add a follower")} onClick={() => setAdd(true)} disabled={isRoot(s.folder)} />}
           </Card>
           <Members lib={lib} />
-          <Card>
+          {!isDav && <Card>
             <Row icon="share" color="#9b51e0" title={tx("Invitation code")} sub={tx("Send it to your followers so they can join the library")} chevron onClick={() => setCode(makeInvite(lib, { role: 'write' }))} />
-          </Card>
-          <div className="hint">{tx("The follower gets access to the folder on")} {PROVIDER_INFO[s.provider].label}{tx(", then pastes the code into their app. Everyone can then add, edit and lend books: everything is merged at each sync.")}</div>
+          </Card>}
+          <div className="hint">{isDav ? tx('Send each person their own QR code. You can pause, resume or revoke each access independently. Revocation stops future syncs; previously downloaded books remain on their device.') : <>{tx("The follower gets access to the folder on")} {PROVIDER_INFO[s.provider].label}{tx(", then pastes the code into their app. Everyone can then add, edit and lend books: everything is merged at each sync.")}</>}</div>
         </>
       )}
 
+      <Sheet open={qrAccess} onClose={() => !busy && setQrAccess(false)} title={tx('Create a QR invitation')}
+        actions={<><button className="btn text" disabled={busy} onClick={() => setQrAccess(false)}>{tx('Cancel')}</button><button className="btn text" disabled={!who.trim() || busy} onClick={createQr}>{busy ? tx('Creating…') : tx('Create')}</button></>}>
+        <div style={{ padding: '0 8px' }}>
+          <Field label={tx('Name for this access')} value={who} onChange={setWho} autoFocus placeholder={tx('E.g.: Marie’s phone')} />
+          <Field label={tx('Permissions')} value={role} onChange={setRole} options={[{ value: 'write', label: tx('Read and write') }, { value: 'read', label: tx('Read only') }]} />
+          <div className="hint">{tx('Only this library file is shared. Your Nextcloud login and other files stay private.')}</div>
+        </div>
+      </Sheet>
+
       <Sheet open={add} onClose={() => setAdd(false)} title={tx("Add a follower")}
-        actions={<><button className="btn text" onClick={() => setAdd(false)}>{tx("Cancel")}</button><button className="btn text" disabled={!who.trim() || busy} onClick={() => share(false)}>{busy ? tx("Sending…") : tx("Invite")}</button></>}>
+        actions={<><button className="btn text" onClick={() => setAdd(false)}>{tx("Cancel")}</button><button className="btn text" disabled={!who.trim() || busy} onClick={share}>{busy ? tx("Sending…") : tx("Invite")}</button></>}>
         <div style={{ padding: '0 8px' }}>
           <Field label={isDav ? tx("Nextcloud username") : tx("Follower’s email address · {0}", [PROVIDER_INFO[s?.provider]?.label || ''])} value={who} onChange={setWho} autoFocus />
           <Field label={tx("Permissions")} value={role} onChange={setRole} options={[{ value: 'write', label: tx("Read and write") }, { value: 'read', label: tx("Read only") }]} />
@@ -165,32 +207,15 @@ function Join() {
 
   const join = async () => {
     setStep('joining')
-    const existing = await db.libraries.get(invite.id)
-    if (existing) { setCurrentLibraryId(invite.id); sessionStorage.removeItem(PENDING_CODE); return navigate('/') }
-    let folder = invite.folder
-    let file = invite.file
-    let creds
-    if (invite.publicDav) { creds = invite.publicDav; folder = { path: '', name: invite.name }; file = { path: invite.fileName, name: invite.fileName } }
-    else if (invite.provider === 'webdav' || invite.provider === 'dropbox') {
-      // The shared folder appears at the root of the follower’s account.
-      const last = (invite.folder?.path || '').split('/').filter(Boolean).pop() || ''
-      folder = { path: invite.provider === 'dropbox' ? `/${last}` : last, name: last }
-      file = null
-    }
-    await db.libraries.put({
-      id: invite.id, name: invite.name, role: 'follower', readOnly: invite.role === 'read', owner: invite.owner,
-      color: pickColor(invite.name), shelves: [], followers: [], createdAt: now(), updatedAt: 0,
-      sync: { provider: invite.provider, folder, file, fileName: invite.fileName, creds, etag: '', lastSync: 0 },
-    })
     try {
-      await syncLibrary(invite.id)
+      const id = await joinLibrary(code)
       sessionStorage.removeItem(PENDING_CODE)
-      setCurrentLibraryId(invite.id)
+      setCurrentLibraryId(id)
       toast(tx("You joined “{0}”", [invite.name]))
       navigate('/')
     } catch (e) {
-      toast(tx("File not found automatically: {0}", [e.message]))
-      setStep('locate')
+      toast(e.message)
+      setStep(invite.publicDav ? 'code' : 'locate')
     }
   }
 
@@ -239,6 +264,7 @@ function Join() {
           {invite && (
             <Card>
               <Row icon="library" color={pickColor(invite.name)} title={invite.name} sub={tx("Shared by {0} · {1}{2}", [invite.owner || tx('a user'), PROVIDER_INFO[invite.provider].label, invite.role === 'read' ? tx(' · read only') : ''])} />
+              {invite.publicDav && <Row icon="check" color="#24a148" title={tx('No cloud account needed')} sub={tx('Scan, then join. The owner manages your access.')} />}
               {needsAccount ? (
                 <Row icon="cloud" color={PROVIDER_INFO[invite.provider].color} title={tx("Sign in to {0}", [PROVIDER_INFO[invite.provider].label])} sub={tx("With the account that received the invitation")} chevron onClick={connect} />
               ) : (
@@ -299,7 +325,7 @@ function Members({ lib }) {
             sub={m.role === 'owner' ? tx("Creator · the database is in their cloud") : tx("Member")} />
         ))}
       </Card>
-      <div className="hint">{tx("Everyone sees who read which book and everyone’s ratings; only your own reading and ratings can be changed by you.")}</div>
+      <div className="hint">{tx(lib.readOnly ? 'Your reading and ratings stay on this device with read-only access.' : "Everyone sees who read which book and everyone’s ratings; only your own reading and ratings can be changed by you.")}</div>
     </>
   )
 }

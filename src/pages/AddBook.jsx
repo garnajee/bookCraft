@@ -91,6 +91,7 @@ export default function AddBook() {
         : c.length >= 10 ? tx("Incorrect check digit") : `${c.length} digit(s)`
 
   if (!lib) return null
+  if (lib.readOnly) return <Page title={tx('Add a book')} back><Empty title={tx('Read-only access')} /></Page>
   return (
     <Page title={tx("Add a book")} back sub={tx("In “{0}”", [lib.name])}>
       {mode === 'menu' ? (

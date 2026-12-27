@@ -84,7 +84,9 @@ export async function davFetch(url, opts = {}) {
   }
   const target = viaRelay(url)
   try {
-    return await fetch(target, opts)
+    // Each request uses its explicit DAV credentials. Browser cookies and cached
+    // files must not make a paused/revoked invitation look as if it still works.
+    return await fetch(target, { ...opts, credentials: 'omit', cache: 'no-store' })
   } catch (e) {
     if (target !== url) throw Object.assign(new DavNetworkError('unreachable', url), { detail: e.message })
     throw new DavNetworkError(await diagnose(url), url)

@@ -4,6 +4,7 @@
 // share(folder, file, who, role), account(), plus resolve(location) for a follower.
 import { accessToken, getToken, setToken } from './oauth'
 import { davFetch } from './davHttp'
+import { nextcloudSharing } from './nextcloudSharing'
 import { tx } from '../i18n'
 
 export class Conflict extends Error { constructor() { super(tx("Conflict: file changed elsewhere")); this.conflict = true } }
@@ -31,6 +32,7 @@ function webdav(creds) {
   if (!c?.url) throw Object.assign(new Error(tx("WebDAV account not configured")), { auth: true, provider: 'webdav' })
   const base = c.url.endsWith('/') ? c.url : c.url + '/'
   const baseUrl = new URL(base)
+  const publicAccess = baseUrl.pathname.endsWith('/public.php/webdav/')
   const auth = 'Basic ' + btoa(unescape(encodeURIComponent(`${c.user || ''}:${c.password || ''}`)))
   const req = (path, opts = {}) => davFetch(new URL(path, base).href, { ...opts, headers: { Authorization: auth, ...(opts.headers || {}) } })
   const rel = (href) => decodeURIComponent(new URL(href, base).pathname).replace(decodeURIComponent(baseUrl.pathname), '')
@@ -74,16 +76,16 @@ function webdav(creds) {
     async read(file) {
       const r = await req(enc(file.path), { method: 'GET', headers: { 'Cache-Control': 'no-cache' } })
       if (r.status === 404) return null
-      if (!r.ok) throw new Error(tx("Could not read ({0})", [r.status]))
+      if (!r.ok) throw Object.assign(new Error(publicAccess ? tx('Shared access is unavailable: it may be paused, revoked or expired.') : tx("Could not read ({0})", [r.status])), { access: publicAccess && [401, 403, 404].includes(r.status) })
       return { bytes: new Uint8Array(await r.arrayBuffer()), etag: r.headers.get('ETag') || '' }
     },
     async write(folder, name, data, { file, etag } = {}) {
-      const path = file?.path || (folder.path ? folder.path + '/' : '') + name
+      const path = file?.path ?? (folder.path ? folder.path + '/' : '') + name
       const headers = { 'Content-Type': 'application/octet-stream' }
       if (etag) headers['If-Match'] = etag
       const r = await req(enc(path), { method: 'PUT', headers, body: data })
       if (r.status === 412) throw new Conflict()
-      if (!r.ok) throw new Error(tx("Could not write ({0})", [r.status]))
+      if (!r.ok) throw Object.assign(new Error(publicAccess ? tx('Shared access is unavailable: it may be paused, revoked or expired.') : tx("Could not write ({0})", [r.status])), { access: publicAccess && [401, 403, 404].includes(r.status) })
       return { file: { path, name }, etag: r.headers.get('ETag') || '' }
     },
     async rename(file, newName) {
@@ -96,30 +98,7 @@ function webdav(creds) {
       const r = await req(enc(file.path), { method: 'DELETE' })
       if (!r.ok && r.status !== 404) throw new Error(tx("Could not delete ({0})", [r.status]))
     },
-    // Nextcloud sharing (OCS API): with a user, or an editable public link.
-    async share(folder, _file, who, role) {
-      const server = c.url.split('/remote.php/')[0]
-      const userRoot = c.url.match(/\/remote\.php\/dav\/files\/[^/]+\/?/)?.[0] || '/remote.php/webdav/'
-      const ncPath = '/' + folder.path
-      const body = new URLSearchParams({ path: ncPath, permissions: role === 'read' ? '1' : '15' })
-      if (who) { body.set('shareType', '0'); body.set('shareWith', who) } else body.set('shareType', '3')
-      const url = `${server}/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json`
-      const r = await davFetch(url, { method: 'POST', headers: { Authorization: auth, 'OCS-APIRequest': 'true' }, body })
-      const j = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(j?.ocs?.meta?.message || tx("Sharing refused ({0})", [r.status]))
-      // A public link must allow writing too.
-      if (!who && role !== 'read' && j.ocs?.data?.id) {
-        await davFetch(`${server}/ocs/v2.php/apps/files_sharing/api/v1/shares/${j.ocs.data.id}?format=json`, {
-          method: 'PUT', headers: { Authorization: auth, 'OCS-APIRequest': 'true' }, body: new URLSearchParams({ permissions: '15' }),
-        }).catch(() => {})
-      }
-      return { permissionId: String(j.ocs?.data?.id || ''), token: j.ocs?.data?.token || '', server, userRoot }
-    },
-    async unshare(_folder, permissionId) {
-      if (!permissionId) return
-      const server = c.url.split('/remote.php/')[0]
-      await davFetch(`${server}/ocs/v2.php/apps/files_sharing/api/v1/shares/${permissionId}`, { method: 'DELETE', headers: { Authorization: auth, 'OCS-APIRequest': 'true' } })
-    },
+    ...nextcloudSharing(c),
   }
 }
 

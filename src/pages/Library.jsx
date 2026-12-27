@@ -226,7 +226,7 @@ export default function Library() {
   const count = books?.length ?? 0
   const subParts = [txn(count, '{0} book|{0} books')]
   if (lib.role === 'follower') subParts.push(tx("shared with me"))
-  if (lib.sync) subParts.push(sync.state === 'syncing' ? tx("syncing…") : sync.state === 'error' || sync.state === 'auth' ? tx("sync error") : tx('synced {0}', [timeAgo(lib.sync.lastSync)]))
+  if (lib.sync) subParts.push(sync.state === 'syncing' ? tx("syncing…") : lib.sync.accessBlocked || sync.state === 'blocked' ? tx('Access unavailable') : sync.state === 'error' || sync.state === 'auth' ? tx("sync error") : tx('synced {0}', [timeAgo(lib.sync.lastSync)]))
 
   const renderBooks = (list) => view === 'list' ? (
     <div className="card">

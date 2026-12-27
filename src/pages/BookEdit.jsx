@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Page, Card, Label, Field, Row, Switch, Stars, useToast } from '../components/Ui'
+import { Page, Card, Label, Field, Row, Switch, Stars, Empty, useToast } from '../components/Ui'
 import Icon from '../components/Icon'
 import Cover from '../components/Cover'
-import { db, EMPTY_BOOK, saveBook, useCurrentLibrary, myData, setMyData } from '../db'
+import { db, EMPTY_BOOK, saveBook, useCurrentLibrary, myData, setMyData, useLive } from '../db'
 import MetaSourceSheet from '../components/MetaSourceSheet'
 import LoanSheet from '../components/LoanSheet'
 import CoverCropper from '../components/CoverCropper'
@@ -27,6 +27,7 @@ export default function BookEdit() {
   const [srcOpen, setSrcOpen] = useState(false)
   const [loanOpen, setLoanOpen] = useState(false)
   const [cropFile, setCropFile] = useState(null)
+  const targetLib = useLive(() => db.libraries.get(b?.libraryId || lib?.id || ''), [b?.libraryId, lib?.id])
 
   useEffect(() => {
     if (id) db.books.get(id).then((x) => { setB({ ...EMPTY_BOOK, ...x }); setMine(myData(x)) })
@@ -39,6 +40,7 @@ export default function BookEdit() {
     }
   }, [id])
   if (!b || !lib) return null
+  if (targetLib?.readOnly) return <Page title={tx('Edit')} back><Empty title={tx('Read-only access')} /></Page>
 
   const set = (k) => (v) => setB((x) => ({ ...x, [k]: v }))
   const isbnOk = !b.isbn || isValidIsbn(b.isbn)

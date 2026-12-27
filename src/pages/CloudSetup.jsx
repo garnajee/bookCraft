@@ -10,6 +10,7 @@ import { pickOneDriveFolder, pickGoogle } from '../sync/pickers'
 import { syncLibrary, syncFileName, findExistingLibraries, adoptExistingLibrary, retireSyncFile } from '../sync/engine'
 import { useAccounts, WebDavSheet } from './Settings'
 import { tx, txn } from '../i18n'
+import { hasActiveAccess } from '../sync/invitations'
 
 export default function CloudSetup() {
   const [params] = useSearchParams()
@@ -27,8 +28,12 @@ export default function CloudSetup() {
 
   if (lib === undefined) return null
   if (!lib) return <Page title={tx("Sync")} back="/settings"><Empty title={tx("Library not found")} /></Page>
+  if (lib.role === 'follower') return <Page title={tx('Sync')} back="/settings" sub={lib.name}><Card>
+    <Row icon="users" color="#24a148" title={tx('Sharing')} sub={tx('The owner manages this library’s cloud connection.')} chevron to={`/share?lib=${lib.id}`} />
+  </Card></Page>
 
   const choose = async (p) => {
+    if (hasActiveAccess(lib)) return toast(tx('Revoke active sharing accesses before changing or disconnecting cloud sync.'))
     if (accounts[p]) return setProvider(p)
     if (p === 'webdav') return setDav(true)
     if (!clientIdFor(p)) return toast(tx("Signing in to {0} is not enabled in this version of the app yet.", [PROVIDER_INFO[p].label]))
@@ -39,6 +44,7 @@ export default function CloudSetup() {
 
   const useFolder = async (folder, owner = '', existing = null) => {
     if (!folder) return
+    if (hasActiveAccess(lib)) return toast(tx('Revoke active sharing accesses before changing or disconnecting cloud sync.'))
     setBusy(true)
     try {
       if (!existing) {
@@ -96,10 +102,10 @@ export default function CloudSetup() {
               try { await syncLibrary(lib.id); toast(tx("Synced")) } catch (e) { toast(e.message) }
               setBusy(false)
             }} />
-            <Row icon="folder" color="#f2b33d" title={tx("Change location")} onClick={() => setProvider(s.provider)} />
+            <Row icon="folder" color="#f2b33d" title={tx("Change location")} onClick={() => hasActiveAccess(lib) ? toast(tx('Revoke active sharing accesses before changing or disconnecting cloud sync.')) : setProvider(s.provider)} />
             <Row icon="users" color="#24a148" title={tx("Share with followers")} chevron to={`/share?lib=${lib.id}`} />
             <Row icon="close" color="#e5484d" danger title={tx("Stop syncing")} sub={tx("Books stay on this device and in the cloud")}
-              onClick={() => updateLibrary(lib.id, { sync: null }).then(() => toast(tx("Sync stopped")))} />
+              onClick={() => hasActiveAccess(lib) ? toast(tx('Revoke active sharing accesses before changing or disconnecting cloud sync.')) : updateLibrary(lib.id, { sync: null }).then(() => toast(tx("Sync stopped")))} />
           </Card>
         </>
       )}

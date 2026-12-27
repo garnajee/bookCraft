@@ -126,7 +126,13 @@ export function useCurrentLibrary() {
 }
 
 // --- Books ---
+async function assertWritable(libraryId) {
+  const lib = libraryId && await db.libraries.get(libraryId)
+  if (lib?.readOnly) throw new Error(tx('Read-only access'))
+}
 export async function saveBook(book) {
+  const current = book.id && await db.books.get(book.id)
+  await assertWritable(current?.libraryId || book.libraryId)
   const b = personalize({ ...EMPTY_BOOK, ...book, id: book.id || uid(), updatedAt: now(), deleted: false })
   if (!b.addedAt) b.addedAt = now()
   await db.books.put(b)
@@ -134,6 +140,7 @@ export async function saveBook(book) {
   return b
 }
 export async function addBooks(libraryId, list) {
+  await assertWritable(libraryId)
   const t = now()
   const rows = list.map((b, i) => personalize({ ...EMPTY_BOOK, ...b, id: b.id || uid(), libraryId, addedAt: b.addedAt || t + i, updatedAt: t + i, deleted: false }))
   await db.books.bulkPut(rows)
@@ -143,6 +150,7 @@ export async function addBooks(libraryId, list) {
 export async function deleteBook(id) {
   const b = await db.books.get(id)
   if (!b) return
+  await assertWritable(b.libraryId)
   // Tombstone: kept so the deletion propagates through sync.
   await db.books.put({ id: b.id, libraryId: b.libraryId, deleted: true, updatedAt: now(), title: b.title })
   await db.files.delete(id)
