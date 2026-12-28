@@ -52,6 +52,7 @@ its own version (`version` in `package.json`). When a newer version exists:
 
 - a notification “New version X available” appears in the notification centre (with a short banner);
 - an **update banner** shows download progress, installation status and retry/permission controls;
+- tapping an update notification opens Settings; it never starts downloading or installing by itself. Use **Update** to confirm;
 - on Android, the notification/banner is retained, but **nothing is downloaded or installed until the user taps Update**. The APK is then fetched from the configured GitHub repository (default `garnajee/bookCraft`) into private temporary storage;
 - the updater checks the asset size/digest when provided, the package name, the installed signing certificate and
   the incoming version. It rejects a different signing key or a downgrade;

@@ -5,8 +5,6 @@ import Icon from '../components/Icon'
 import { useNotifications, markAllRead, clearNotifications, checkFeed } from '../notifications'
 import { db } from '../db'
 import { tx } from '../i18n'
-import { getUpdate } from '../notifications'
-import { openAppUpdate } from '../appUpdater'
 
 const KIND = {
   update: { icon: 'download', color: '#24a148' },
@@ -28,8 +26,8 @@ export default function Notifications() {
   const open = (n) => {
     db.notifications.update(n.id, { read: 1 })
     if (n.kind === 'update') {
-      const update = getUpdate()
-      if (update) { void openAppUpdate(update); return }
+      navigate('/settings')
+      return
     }
     if (!n.link) return
     if (n.link.startsWith('/')) navigate(n.link)
