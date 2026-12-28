@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Page, Card, Row, Label, Switch, Spinner, Empty, useToast } from '../components/Ui'
 import Icon from '../components/Icon'
@@ -7,7 +7,7 @@ import Scanner, { decodePhoto, preloadScanner } from '../components/Scanner'
 import { feedback } from '../platform'
 import { lookupIsbnFast, searchBooks, refineBook } from '../api/books'
 import { useCurrentLibrary, addBooks, db } from '../db'
-import { isValidIsbn, cleanIsbn, to13, to10, isValid10, isValid13 } from '../isbn'
+import { isValidIsbn, cleanIsbn, to13, to10, isValid10, isValid13, isbnKey } from '../isbn'
 import { DRAFT_KEY } from './BookEdit'
 import { tx } from '../i18n'
 
@@ -24,10 +24,15 @@ export default function AddBook() {
   const [batch, setBatch] = useState(false)
   const [scanned, setScanned] = useState([])
   const [existing, setExisting] = useState(new Set())
+  const pendingScans = useRef(new Set())
 
   useEffect(() => {
     if (!lib) return
-    db.books.where('libraryId').equals(lib.id).filter((b) => !b.deleted).toArray().then((l) => setExisting(new Set(l.map((b) => b.isbn).filter(Boolean))))
+    let cancelled = false
+    db.books.where('libraryId').equals(lib.id).filter((b) => !b.deleted).toArray().then((l) => {
+      if (!cancelled) setExisting(new Set(l.map((b) => isbnKey(b.isbn)).filter(Boolean)))
+    })
+    return () => { cancelled = true }
   }, [lib, scanned])
   useEffect(() => { preloadScanner() }, [])
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -36,10 +41,10 @@ export default function AddBook() {
   const setMode = (m) => { setResults(null); setParams(m === 'menu' ? {} : { mode: m }, { replace: true }) }
 
   const addOne = async (book) => {
-    if (book.isbn && existing.has(book.isbn) && !confirm(tx("This book is already in the library. Add it anyway?"))) return
+    if (isbnKey(book.isbn) && existing.has(isbnKey(book.isbn)) && !confirm(tx("This book is already in the library. Add it anyway?"))) return
     const [saved] = await addBooks(lib.id, [book])
     refineBook(saved.id)
-    setExisting((s) => new Set([...s, book.isbn]))
+    setExisting((s) => new Set([...s, isbnKey(book.isbn)].filter(Boolean)))
     feedback('success')
     toast(tx("“{0}” added", [book.title]))
     return saved
@@ -51,19 +56,36 @@ export default function AddBook() {
   }
 
   const onScan = async (code) => {
+    const isbn = isbnKey(code)
+    if (!lib || !isbn) return
+    const key = `${lib.id}:${isbn}`
+    if (pendingScans.current.has(key) || (!batch && pendingScans.current.size)) return
+    if (batch && existing.has(isbn)) { feedback('error'); toast(tx("Already in the library")); return }
+    pendingScans.current.add(key)
     if (!batch) feedback('scan')
     setBusy(true)
     try {
-      const book = (await lookupIsbnFast(code)) || { title: '', isbn: code }
+      const book = { ...((await lookupIsbnFast(isbn)) || { title: '' }), isbn }
       if (batch) {
-        if (existing.has(code)) { feedback('error'); toast(tx("Already in the library")) }
-        else if (book.title) { const [sv] = await addBooks(lib.id, [book]); refineBook(sv.id); feedback('success'); setScanned((s) => [book, ...s]); toast(tx("“{0}” added", [book.title])) }
-        else { feedback('error'); setScanned((s) => [{ ...book, title: tx("ISBN {0} (not found)", [code]) }, ...s]) }
+        if (book.title) {
+          const [saved] = await addBooks(lib.id, [book], { skipExistingIsbns: true })
+          setExisting((s) => new Set([...s, isbn]))
+          if (!saved) { feedback('error'); toast(tx("Already in the library")) }
+          else {
+            refineBook(saved.id)
+            feedback('success')
+            setScanned((s) => [saved, ...s])
+            toast(tx("“{0}” added", [book.title]))
+          }
+        } else { feedback('error'); toast(tx("ISBN {0} (not found)", [isbn])) }
       } else {
         setResults([book])
       }
     } catch (e) { toast(e.message) }
-    setBusy(false)
+    finally {
+      pendingScans.current.delete(key)
+      setBusy(pendingScans.current.size > 0)
+    }
   }
 
   const runIsbn = async () => {

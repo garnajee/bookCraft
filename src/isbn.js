@@ -16,6 +16,8 @@ export function isValid13(s) {
   return sum % 10 === 0
 }
 export const isValidIsbn = (s) => isValid10(s) || isValid13(s)
+// Comparison key for all spellings of the same ISBN (10/13 digits, spaces, dashes).
+export const isbnKey = (s) => isValidIsbn(s) ? to13(s) : ''
 
 export function to13(s) {
   const v = cleanIsbn(s)

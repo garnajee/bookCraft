@@ -2,6 +2,7 @@ import Dexie, { liveQuery } from 'dexie'
 import { useEffect, useState } from 'react'
 import { me, getProfile } from './profile'
 import { tx } from './i18n'
+import { isbnKey } from './isbn'
 
 export const db = new Dexie('bibliotheque')
 db.version(1).stores({
@@ -16,6 +17,8 @@ db.version(2).stores({
   notifications: 'id, createdAt',
   covers: 'key, lastUsed',
 })
+// Only adds an index; existing book contents and intentional copies are kept.
+db.version(3).stores({ books: 'id, libraryId, isbn, title, updatedAt, [libraryId+isbn]' })
 
 export const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2))
@@ -139,12 +142,37 @@ export async function saveBook(book) {
   touched(b.libraryId)
   return b
 }
-export async function addBooks(libraryId, list) {
-  await assertWritable(libraryId)
-  const t = now()
-  const rows = list.map((b, i) => personalize({ ...EMPTY_BOOK, ...b, id: b.id || uid(), libraryId, addedAt: b.addedAt || t + i, updatedAt: t + i, deleted: false }))
-  await db.books.bulkPut(rows)
-  touched(libraryId)
+export async function addBooks(libraryId, list, { skipExistingIsbns = false } = {}) {
+  const rows = await db.transaction('rw', db.libraries, db.books, async () => {
+    await assertWritable(libraryId)
+    let accepted = list
+    if (skipExistingIsbns) {
+      // The check and insert share a transaction: concurrent scans/tabs cannot
+      // both accept the same ISBN. Deleted books do not block adding it again.
+      const wanted = new Set(list.map((b) => isbnKey(b.isbn)).filter(Boolean))
+      // Read small index keys rather than every cover/description in the library.
+      const keys = wanted.size ? await db.books.where('[libraryId+isbn]')
+        .between([libraryId, Dexie.minKey], [libraryId, Dexie.maxKey], true, true).uniqueKeys() : []
+      const matches = keys.filter((key) => wanted.has(isbnKey(key[1])))
+      const present = await Promise.all(matches.map(async (key) => {
+        const live = await db.books.where('[libraryId+isbn]').equals(key).filter((b) => !b.deleted).first()
+        return live ? isbnKey(key[1]) : ''
+      }))
+      const seen = new Set(present.filter(Boolean))
+      accepted = list.filter((b) => {
+        const key = isbnKey(b.isbn)
+        if (!key) return true
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+    }
+    const t = now()
+    const saved = accepted.map((b, i) => personalize({ ...EMPTY_BOOK, ...b, id: b.id || uid(), libraryId, addedAt: b.addedAt || t + i, updatedAt: t + i, deleted: false }))
+    if (saved.length) await db.books.bulkPut(saved)
+    return saved
+  })
+  if (rows.length) touched(libraryId)
   return rows
 }
 export async function deleteBook(id) {
