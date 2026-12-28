@@ -83,6 +83,14 @@ A plain WebDAV server without a compatible OCS sharing API can still synchronize
 
 Microsoft/Google/Dropbox invites still use the recipient’s cloud account and the existing folder sharing flow. Existing `BIB1.…` codes remain readable. New Nextcloud invitations use the same QR format, with restricted public DAV credentials.
 
+## Multiple library owners
+
+When several profiles are already registered as owners, **Sharing › Members** lets an owner remove another owner. Followers cannot do so, and a public QR invitation or importing an owner’s profile ID does not grant owner administration rights. Removing yourself or leaving no owner is refused.
+
+The removal is synchronized as a persistent membership tombstone. Updated apps stop that profile’s future syncs and keep downloaded books locally in read-only mode. Offline nickname changes and older local member lists cannot recreate the owner. If uploading the removal fails, the local owner row is restored and an error is shown.
+
+This controls membership within BookCraft. It does not revoke a separate Nextcloud account or credentials shared outside the app; those must be revoked at the cloud provider. Devices using this feature must run a version supporting owner removal. Individual public share links remain managed separately using their pause/revoke controls.
+
 ## Sync file format
 
 ```json

@@ -51,9 +51,9 @@ export function Page({ title, sub, onTitleClick, back, actions, children, heroEx
 export const Card = ({ children, pad, style }) => <div className={`card${pad ? ' card-pad' : ''}`} style={style}>{children}</div>
 export const Label = ({ children }) => <div className="section-label">{children}</div>
 
-export function Row({ icon, color, title, sub, end, onClick, to, chevron, danger, disabled, subAccent }) {
+export function Row({ icon, color, title, sub, end, onClick, to, chevron, danger, disabled, subAccent, className = '' }) {
   const navigate = useNavigate()
-  const cls = `row${icon ? ' with-icon' : ''}${danger ? ' danger' : ''}${disabled ? ' disabled' : ''}`
+  const cls = `row${icon ? ' with-icon' : ''}${danger ? ' danger' : ''}${disabled ? ' disabled' : ''}${className ? ' ' + className : ''}`
   const body = (
     <>
       {icon && <div className="squircle" style={{ background: color || 'var(--accent)' }}><Icon name={icon} /></div>}

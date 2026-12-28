@@ -7,6 +7,7 @@ import { getProvider, isConnected } from './providers'
 import { notify } from '../notifications'
 import { tx } from '../i18n'
 import { publicFollowers } from './invitations'
+import { mergeMembers } from './members'
 export { makeInvite, readInvite, syncFileName } from './invitations'
 import { syncFileName } from './invitations'
 
@@ -105,6 +106,9 @@ async function syncOneLibrary(libId) {
         throw Object.assign(new Error(tx('Shared access is unavailable: it may be paused, revoked or expired.')), { access: true })
       const current = await db.libraries.get(libId)
       if (!current?.sync || current.sync.provider !== s.provider || !sameJson(current.sync.creds, s.creds) || !sameJson(current.sync.folder, s.folder)) return { skipped: true }
+      const members = mergeMembers(remoteData?.library?.members, current.members)
+      if (members[me()]?.removedAt)
+        throw Object.assign(new Error(tx('An owner removed your membership from this library.')), { access: true, membership: members })
       const localBooks = await db.books.where('libraryId').equals(libId).toArray()
       const remoteBooks = (remoteData?.books || []).map((b) => expand(b, libId))
       const readOnly = current.role === 'follower' && (s.accessRole === 'read' || (!s.accessRole && current.readOnly))
@@ -121,8 +125,8 @@ async function syncOneLibrary(libId) {
       // Same creation date on every device (the earliest), otherwise each device rewrites the file in turn.
       const created = [current.createdAt, rl?.createdAt].filter(Boolean)
       if (created.length) meta.createdAt = Math.min(...created)
-      meta.members = mergeMaps(rl?.members, current.members)
-      const mine = memberEntry(current.role === 'follower' ? 'follower' : 'owner')
+      meta.members = members
+      const mine = memberEntry(members[me()]?.role || (current.role === 'follower' ? 'follower' : 'owner'))
       if (!meta.members[me()] || meta.members[me()].pseudo !== mine.pseudo || meta.members[me()].role !== mine.role) meta.members[me()] = mine
 
       const before = new Set(localBooks.map((b) => b.id))
@@ -141,7 +145,7 @@ async function syncOneLibrary(libId) {
           const safe = readOnly ? merged.map((b) => ({ ...b, userData: mergeMaps(b.userData, byId.get(b.id)?.userData) })) : mergeBooks(newest, merged)
           const changed = safe.filter((b) => !sameBook(byId.get(b.id), b))
           if (changed.length) await db.books.bulkPut(changed)
-          const applied = latest.updatedAt > current.updatedAt ? { ...meta, ...libraryMeta(latest), members: mergeMaps(meta.members, latest.members) } : meta
+          const applied = latest.updatedAt > current.updatedAt ? { ...meta, ...libraryMeta(latest), members: mergeMembers(meta.members, latest.members) } : meta
           await db.libraries.update(libId, {
             name: applied.name, color: applied.color, shelves: applied.shelves || [],
             followers: current.role === 'follower' ? meta.followers : publicFollowers(latest.followers),
@@ -164,9 +168,12 @@ async function syncOneLibrary(libId) {
     setStatus(libId, { state: 'ok', message: tx("Synced") })
     return result
   } catch (e) {
-    if (e.access && lib.role === 'follower') {
+    if (e.access && (lib.role === 'follower' || e.membership)) {
       const latest = await db.libraries.get(libId)
-      if (latest && sameJson(latest.sync?.creds, s.creds)) await db.libraries.update(libId, { readOnly: true, sync: { ...latest.sync, accessBlocked: true } })
+      if (latest && sameJson(latest.sync?.creds, s.creds)) await db.libraries.update(libId, {
+        readOnly: true, ...(e.membership ? { role: 'follower', members: mergeMembers(latest.members, e.membership) } : {}),
+        sync: { ...latest.sync, accessBlocked: true },
+      })
     }
     setStatus(libId, { state: e.access ? 'blocked' : e.auth ? 'auth' : 'error', message: e.message })
     if (e.auth) notify({ id: `auth:${libId}:${new Date().toDateString()}`, title: tx("Cloud sign-in needed again"), body: tx("The library “{0}” can no longer sync: reconnect your account in Settings.", [lib.name]), kind: 'error', link: '/settings' })
@@ -236,7 +243,7 @@ export async function adoptExistingLibrary(localId, providerId, folder, cand, ac
     await db.libraries.delete(localId)
     await db.libraries.put({
       ...local, ...L, id: L.id, role: mine ? 'owner' : 'follower', owner: L.owner || account, followers: L.followers || [], shelves,
-      members: mergeMaps(L.members, local.members),
+      members: mergeMembers(L.members, local.members),
       // 0: the remote description wins at the next sync, unless local shelves were added.
       updatedAt: shelves.length !== remoteShelves.length ? now() : 0,
       sync: { ...local.sync, provider: providerId, folder, file: cand.file, fileName: cand.name, etag: '', lastSync: 0 },

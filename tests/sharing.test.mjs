@@ -258,6 +258,77 @@ test('Nextcloud paths include account subfolders and HTTP success cannot hide an
   await assert.rejects(() => denied.unshare(null, '1'), /not allowed/)
 })
 
+function ownerLibrary() {
+  values.set('biblio.profile', JSON.stringify({ id: 'owner-a', pseudo: 'Alice', updatedAt: 1 }))
+  const lib = libraries.get(libId)
+  lib.members = {
+    'owner-a': { pseudo: 'Alice', role: 'owner', updatedAt: 1 },
+    'owner-b': { pseudo: 'Bob', role: 'owner', updatedAt: 1 },
+    reader: { pseudo: 'Reader', role: 'follower', updatedAt: 1 },
+  }
+  return lib
+}
+
+test('an owner can remove another owner and the removal is uploaded', async () => {
+  ownerLibrary()
+  await sharing.removeLibraryOwner(libId, 'owner-b')
+  const local = libraries.get(libId).members['owner-b']
+  assert.ok(local.removedAt)
+  assert.equal(local.removedBy, 'owner-a')
+  const data = await engine.decodeSyncFile(remote)
+  assert.equal(data.library.members['owner-b'].removedAt, local.removedAt)
+  assert.equal(data.library.members['owner-a'].removedAt, undefined)
+})
+
+test('followers cannot remove owners, including by reusing an owner profile ID in a public invitation', async () => {
+  const lib = ownerLibrary()
+  lib.role = 'follower'
+  await assert.rejects(() => sharing.removeLibraryOwner(libId, 'owner-b'), /Only owners/)
+  lib.role = 'owner'; lib.sync.creds = { url: 'https://cloud.example.test/public.php/webdav/', user: 'public-token' }
+  await assert.rejects(() => sharing.removeLibraryOwner(libId, 'owner-b'), /Only owners/)
+  assert.equal(libraries.get(libId).members['owner-b'].removedAt, undefined)
+  assert.equal(puts, 0)
+})
+
+test('self-removal and removing the last owner are refused', async () => {
+  const lib = ownerLibrary()
+  await assert.rejects(() => sharing.removeLibraryOwner(libId, 'owner-a'), /yourself/)
+  delete lib.members['owner-a']
+  await assert.rejects(() => sharing.removeLibraryOwner(libId, 'owner-b'), /at least one owner/)
+  assert.equal(puts, 0)
+})
+
+test('removed owners cannot sync or re-register themselves from a newer offline nickname', async () => {
+  ownerLibrary()
+  await sharing.removeLibraryOwner(libId, 'owner-b')
+  values.set('biblio.profile', JSON.stringify({ id: 'owner-b', pseudo: 'Offline Bob', updatedAt: Date.now() + 100000 }))
+  libraries.get(libId).members['owner-b'] = { pseudo: 'Offline Bob', role: 'owner', updatedAt: Date.now() + 100000 }
+  const before = puts
+  await assert.rejects(() => engine.syncLibrary(libId), /removed your membership/)
+  assert.equal(puts, before)
+  assert.ok(libraries.get(libId).members['owner-b'].removedAt)
+  assert.equal(libraries.get(libId).role, 'follower')
+  assert.equal(libraries.get(libId).readOnly, true)
+  assert.equal(libraries.get(libId).sync.accessBlocked, true)
+  assert.equal(books.get('one').title, 'A book')
+})
+
+test('a failed membership upload restores the owner instead of claiming success', async () => {
+  ownerLibrary()
+  await engine.syncLibrary(libId)
+  const request = globalThis.fetch
+  globalThis.fetch = (url, opts) => opts?.method === 'PUT' ? new Response('', { status: 500 }) : request(url, opts)
+  await assert.rejects(() => sharing.removeLibraryOwner(libId, 'owner-b'), /write/)
+  assert.equal(libraries.get(libId).members['owner-b'].removedAt, undefined)
+})
+
+test('member removals remain effective whichever device is merged first', async () => {
+  const { mergeMembers } = await vite.ssrLoadModule('/src/sync/members.js')
+  const removed = { role: 'owner', removedAt: 10, updatedAt: 10 }, offline = { role: 'owner', pseudo: 'Offline', updatedAt: 9999 }
+  assert.deepEqual(mergeMembers({ bob: removed }, { bob: offline }).bob, removed)
+  assert.deepEqual(mergeMembers({ bob: offline }, { bob: removed }).bob, removed)
+})
+
 test('blocked access stops automatic network retries but can recover with a manual sync', async () => {
   await follower()
   libraries.get(libId).sync.accessBlocked = true

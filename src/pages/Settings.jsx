@@ -136,7 +136,9 @@ export default function Settings() {
     if (!p) return toast(tx("Choose a nickname"))
     setProfile({ pseudo: p })
     for (const l of await db.libraries.toArray()) {
-      const members = { ...(l.members || {}), [getProfile().id]: { pseudo: p, role: l.role === 'follower' ? 'follower' : 'owner', updatedAt: Date.now() } }
+      const previous = l.members?.[getProfile().id]
+      if (previous?.removedAt) continue
+      const members = { ...(l.members || {}), [getProfile().id]: { ...previous, pseudo: p, role: previous?.role || (l.role === 'follower' ? 'follower' : 'owner'), updatedAt: Date.now() } }
       await db.libraries.update(l.id, { members })
       if (l.sync) window.dispatchEvent(new CustomEvent('library-changed', { detail: l.id }))
     }
@@ -158,7 +160,10 @@ export default function Settings() {
         }
         for (const l of await db.libraries.toArray()) {
           const m = { ...(l.members || {}) }
-          if (m[old]) { m[j.id] = { ...m[old], pseudo: j.pseudo || m[old].pseudo, updatedAt: Date.now() }; delete m[old] }
+          if (m[old] && !m[old].removedAt) {
+            if (!m[j.id]?.removedAt) m[j.id] = { ...(m[j.id] || m[old]), pseudo: j.pseudo || m[j.id]?.pseudo || m[old].pseudo, updatedAt: Date.now() }
+            delete m[old]
+          }
           await db.libraries.update(l.id, { members: m })
         }
       }
@@ -287,8 +292,7 @@ export default function Settings() {
 
       <Label>{tx("Advanced")}</Label>
       <Card>
-        {isNative() && <Row icon="download" color="#24a148" title={tx("Automatic app updates")} sub={tx("Download and install updates from the configured source. No APK file to manage.")}
-          end={<Switch checked={prefs.autoAppUpdates !== false} onChange={(v) => setPref({ autoAppUpdates: v })} label={tx("Automatic app updates")} />} />}
+        {isNative() && <Row icon="download" color="#24a148" title={tx('Updates require your confirmation')} sub={tx('You are notified when a version is available. Tap Update to download and install it.')} />}
         <Row icon="key" color="#4f4f4f" title={tx("Developer options")} sub={tx("For the app publisher only: built-in IDs, GitHub repository, notifications")} chevron onClick={openKeys} />
         <Row icon="download" color="#24a148" title={update ? tx("Update to {0}", [update.version]) : tx("Check for updates")}
           sub={checking ? tx("Checking GitHub…") : updateStatus(installState) || (update ? tx("You have {0} · tap to {1} it", [APP_VERSION, update.apk ? 'update' : 'view']) : tx("Version {0} · new versions are also announced automatically", [APP_VERSION]))}

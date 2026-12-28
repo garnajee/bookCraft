@@ -20,7 +20,7 @@ import OfflineBanner from './components/OfflineBanner'
 import { isNative, popBackHandler } from './platform'
 import { useUnreadCount } from './notifications'
 import { tx } from './i18n'
-import { checkAutoInstall } from './appUpdater'
+import { resumeRequestedUpdate } from './appUpdater'
 
 const NAV = [
   { to: '/', label: tx("Library"), icon: 'library', end: true },
@@ -55,7 +55,7 @@ function Shell() {
   const { pathname } = useLocation()
   const unread = useUnreadCount()
   useAndroidBack()
-  useEffect(() => { checkAutoInstall() }, [pathname])
+  useEffect(() => { resumeRequestedUpdate() }, [pathname])
   useEffect(() => {
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 3000))
     idle(preloadPages, { timeout: 8000 })

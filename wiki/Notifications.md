@@ -52,8 +52,7 @@ its own version (`version` in `package.json`). When a newer version exists:
 
 - a notification “New version X available” appears in the notification centre (with a short banner);
 - an **update banner** shows download progress, installation status and retry/permission controls;
-- on Android, **Automatic app updates** is enabled by default and can be disabled in Settings. The APK is fetched
-  directly from the configured GitHub repository (default `garnajee/bookCraft`) into private temporary storage;
+- on Android, the notification/banner is retained, but **nothing is downloaded or installed until the user taps Update**. The APK is then fetched from the configured GitHub repository (default `garnajee/bookCraft`) into private temporary storage;
 - the updater checks the asset size/digest when provided, the package name, the installed signing certificate and
   the incoming version. It rejects a different signing key or a downgrade;
 - the APK is copied into an Android `PackageInstaller` session, then the private download is deleted. Nothing is
@@ -61,8 +60,10 @@ its own version (`version` in `package.json`). When a newer version exists:
 - Android may require the one-time “Install unknown apps” permission. On supported Android versions, self-updates
   can install without an extra confirmation after that authorization; otherwise the official installer asks for
   confirmation. No root or Shizuku is required;
-- automatic installation waits while editing a book, adding books, importing, sharing or connecting an account;
+- after an approved download, installation waits while editing a book, adding books, importing, sharing or connecting an account;
 - on the website, **View** opens the release page. Settings › **Check for updates** checks immediately.
+
+Approval applies only to the selected release and the current app session. Restarting the app, returning to it, receiving a notification or restoring an APK already downloaded does not approve installation. Old automatic-update preferences are ignored. Android permission resumption also requires a request made by the user in the current native session.
 
 The first installation of a version containing this updater must still use the previous installation method;
 subsequent updates can use the integrated flow.

@@ -19,7 +19,7 @@ export function useUpdate() {
   return u
 }
 
-// Opens the APK in the Android app (the system installer takes over), otherwise the release page.
+// Explicit user action: download/install the APK, or open the web release page.
 export const openUpdate = openAppUpdate
 
 export function useUpdaterState() {
@@ -55,7 +55,7 @@ export default function UpdateBanner() {
         <div className="row-title">{tx("Version")} {u.version} {tx("is available")}</div>
         <div className="row-sub">{updateStatus(state) || `${tx("You have")} ${APP_VERSION}${u.notes ? ` · ${u.notes}` : ''}`}</div>
       </div>
-      <button className="btn primary" disabled={['downloading', 'installing'].includes(state.phase)} onClick={() => openUpdate(u)}>{isNative() && u.apk ? tx(state.phase === 'permission' ? 'Allow' : ['ready', 'confirmation'].includes(state.phase) ? 'Install' : state.phase === 'error' ? 'Retry' : 'Update') : tx("View")}</button>
+      <button className="btn primary" disabled={['downloading', 'installing'].includes(state.phase)} onClick={() => openUpdate(u)}>{isNative() && u.apk ? tx(state.phase === 'permission' ? 'Allow' : state.phase === 'confirmation' ? 'Install' : state.phase === 'error' ? 'Retry' : 'Update') : tx("View")}</button>
       <button className="icon-btn" aria-label={tx("Hide until the next version")} onClick={() => { localStorage.setItem(DISMISS, u.version); setHidden(u.version) }}><Icon name="close" /></button>
     </div>
   )

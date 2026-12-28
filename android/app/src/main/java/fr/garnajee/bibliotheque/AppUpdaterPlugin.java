@@ -43,6 +43,7 @@ public class AppUpdaterPlugin extends Plugin {
     private static WeakReference<AppUpdaterPlugin> active = new WeakReference<>(null);
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final AtomicBoolean downloading = new AtomicBoolean(false);
+    private volatile int requestedSessionId = -1;
     private final OkHttpClient client = new OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
         .callTimeout(3, TimeUnit.MINUTES).followSslRedirects(false).build();
@@ -75,12 +76,12 @@ public class AppUpdaterPlugin extends Plugin {
             call.reject("A trusted HTTPS update URL and version are required"); return;
         }
         SharedPreferences p = prefs(getContext());
-        if (version.equals(p.getString("version", "")) && p.getInt("sessionId", -1) >= 0) {
+        if (version.equals(p.getString("version", "")) && url.equals(p.getString("url", "")) && p.getInt("sessionId", -1) >= 0) {
             call.resolve(state(getContext())); return;
         }
         if (!downloading.compareAndSet(false, true)) { call.resolve(state(getContext())); return; }
         abandon(getContext());
-        p.edit().putString("version", version).putString("phase", "downloading").putString("error", "")
+        p.edit().putString("version", version).putString("url", url).putString("phase", "downloading").putString("error", "")
             .putLong("bytes", 0).putLong("total", expectedSize).apply();
         publish(getContext());
         call.resolve(state(getContext()));
@@ -166,6 +167,9 @@ public class AppUpdaterPlugin extends Plugin {
     }
 
     @PluginMethod public void install(PluginCall call) {
+        int sessionId = prefs(getContext()).getInt("sessionId", -1);
+        if (sessionId < 0) { call.reject("No update is ready"); return; }
+        requestedSessionId = sessionId;
         call.resolve(state(getContext()));
         if (getActivity() == null || getActivity().isFinishing()) return;
         getActivity().runOnUiThread(() -> {
@@ -180,7 +184,7 @@ public class AppUpdaterPlugin extends Plugin {
     private void commit() {
         SharedPreferences p = prefs(getContext());
         int sessionId = p.getInt("sessionId", -1);
-        if (sessionId < 0 || p.getString("phase", "").equals("installing")) return;
+        if (sessionId < 0 || sessionId != requestedSessionId || p.getString("phase", "").equals("installing")) return;
         try {
             p.edit().putString("phase", "installing").apply();
             publish(getContext());
@@ -195,11 +199,13 @@ public class AppUpdaterPlugin extends Plugin {
     }
 
     @Override protected void handleOnResume() {
-        if (prefs(getContext()).getString("phase", "").equals("permission") && getContext().getPackageManager().canRequestPackageInstalls())
+        if (requestedSessionId >= 0 && prefs(getContext()).getInt("sessionId", -1) == requestedSessionId
+            && prefs(getContext()).getString("phase", "").equals("permission") && getContext().getPackageManager().canRequestPackageInstalls())
             io.execute(this::commit);
     }
 
     @Override protected void handleOnDestroy() {
+        requestedSessionId = -1;
         active = new WeakReference<>(null);
         client.dispatcher().cancelAll();
         io.shutdownNow();
@@ -211,6 +217,7 @@ public class AppUpdaterPlugin extends Plugin {
         SharedPreferences p = prefs(context);
         JSObject state = new JSObject();
         state.put("phase", p.getString("phase", "idle")); state.put("version", p.getString("version", ""));
+        state.put("url", p.getString("url", ""));
         state.put("bytes", p.getLong("bytes", 0)); state.put("total", p.getLong("total", 0));
         state.put("error", p.getString("error", ""));
         return state;

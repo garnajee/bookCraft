@@ -12,7 +12,8 @@ import { syncLibrary, makeInvite, readInvite, decodeSyncFile } from '../sync/eng
 import { useAccounts, WebDavSheet } from './Settings'
 import { displayName, me } from '../profile'
 import { tx } from '../i18n'
-import { accessInvite, createLibraryAccess, changeLibraryAccess, joinLibrary } from '../sync/sharing'
+import { accessInvite, createLibraryAccess, changeLibraryAccess, joinLibrary, removeLibraryOwner } from '../sync/sharing'
+import { activeOwners, isLibraryOwner } from '../sync/members'
 
 const PENDING_CODE = 'biblio.join.code'
 const isRoot = (f) => !f || f.id === '' || f.id === 'root' || f.path === '' || f.path === '/'
@@ -38,7 +39,7 @@ function Owner({ libId }) {
   if (lib === undefined) return null
   if (!lib) return <Page title={tx("Sharing")} back="/settings"><Empty title={tx("Library not found")} /></Page>
 
-  if (lib.role === 'follower') {
+  if (!isLibraryOwner(lib)) {
     return (
       <Page title={tx("Sharing")} back="/settings" sub={lib.name}>
         <Card>
@@ -134,9 +135,9 @@ function Owner({ libId }) {
           <Card>
             <Row icon="user" color={lib.color} title={lib.owner || tx("You")} sub={tx("Owner · database saved in your cloud")} />
             {(lib.followers || []).map((f) => (
-              <Row key={f.accessId || f.permissionId || f.who} icon={f.kind === 'link' ? 'link' : 'user'} color={f.state === 'active' || !f.state ? '#24a148' : '#8e8e93'} title={f.who}
+              <Row className="sharing-access-row" key={f.accessId || f.permissionId || f.who} icon={f.kind === 'link' ? 'link' : 'user'} color={f.state === 'active' || !f.state ? '#24a148' : '#8e8e93'} title={f.who}
                 sub={`${f.role === 'read' ? tx("Read only") : tx("Read and write")} · ${tx(f.state === 'paused' ? 'Paused' : f.state === 'revoked' ? 'Revoked' : 'Active')}`}
-                end={f.kind === 'link' ? <div className="btn-row" style={{ gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                end={f.kind === 'link' ? <div className="sharing-access-actions">
                   {f.state === 'active' && s.shareLinks?.[f.accessId] && <button className="btn text" disabled={busy} aria-label={tx('QR code for {0}', [f.who])} onClick={() => { try { setCode(accessInvite(lib, f.accessId)) } catch (e) { toast(e.message) } }}>QR</button>}
                   {f.state !== 'revoked' && s.shareLinks?.[f.accessId] && <button className="btn text" disabled={busy} aria-label={tx(f.state === 'paused' ? 'Resume access for {0}' : 'Pause access for {0}', [f.who])} onClick={() => manage(f, f.state === 'paused' ? 'resume' : 'pause')}>{tx(f.state === 'paused' ? 'Resume' : 'Pause')}</button>}
                   <button className="btn text" disabled={busy} aria-label={tx(f.state === 'revoked' ? 'Remove access for {0}' : 'Revoke access for {0}', [f.who])} onClick={() => manage(f, f.state === 'revoked' ? 'remove' : 'revoke')}>{tx(f.state === 'revoked' ? 'Delete' : 'Revoke')}</button>
@@ -314,15 +315,24 @@ function Join() {
 
 // Known library members (nickname#code), updated at each sync.
 function Members({ lib }) {
-  const list = Object.entries(lib.members || {}).sort((a, b) => (a[1].role === 'owner' ? -1 : 1) - (b[1].role === 'owner' ? -1 : 1))
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const list = Object.entries(lib.members || {}).filter(([, m]) => !m.removedAt).sort((a, b) => (a[1].role === 'owner' ? -1 : 1) - (b[1].role === 'owner' ? -1 : 1))
   if (!list.length) return null
   return (
     <>
       <Label>{tx("Members")}</Label>
       <Card>
         {list.map(([id, m]) => (
-          <Row key={id} icon="user" color={m.role === 'owner' ? lib.color : '#24a148'} title={`${displayName(m.pseudo, id)}${id === me() ? ' (you)' : ''}`}
-            sub={m.role === 'owner' ? tx("Creator · the database is in their cloud") : tx("Member")} />
+          <Row className="sharing-access-row" key={id} icon="user" color={m.role === 'owner' ? lib.color : '#24a148'} title={`${displayName(m.pseudo, id)}${id === me() ? ` (${tx('You')})` : ''}`}
+            sub={m.role === 'owner' ? tx('Owner') : tx('Member')}
+            end={isLibraryOwner(lib) && m.role === 'owner' && id !== me() && activeOwners(lib).length > 1 ? <button className="btn text" disabled={busy}
+              aria-label={tx('Remove owner {0}', [displayName(m.pseudo, id)])} onClick={async () => {
+                if (!confirm(tx('Remove {0} from this library? Their owner membership will be removed.', [displayName(m.pseudo, id)]))) return
+                setBusy(true)
+                try { await removeLibraryOwner(lib.id, id); toast(tx('Owner removed')) } catch (e) { toast(e.message) }
+                setBusy(false)
+              }}>{tx('Remove owner')}</button> : undefined} />
         ))}
       </Card>
       <div className="hint">{tx(lib.readOnly ? 'Your reading and ratings stay on this device with read-only access.' : "Everyone sees who read which book and everyone’s ratings; only your own reading and ratings can be changed by you.")}</div>

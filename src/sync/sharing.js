@@ -1,16 +1,51 @@
-import { db, now, uid, updateLibrary, pickColor } from '../db'
+import { db, now, uid, updateLibrary, pickColor, touched } from '../db'
 import { getProvider } from './providers'
 import { syncLibrary, decodeSyncFile } from './engine'
 import { makeInvite, readInvite } from './invitations'
 import { tx } from '../i18n'
+import { me } from '../profile'
+import { activeOwners, isLibraryOwner } from './members'
 
 const password = () => 'Aa9!' + Array.from(crypto.getRandomValues(new Uint8Array(24)), (n) => n.toString(16).padStart(2, '0')).join('')
 
 async function owned(libId) {
   const lib = await db.libraries.get(libId)
-  if (!lib?.sync || lib.role === 'follower' || lib.sync.provider !== 'webdav' || lib.sync.creds)
+  if (!lib?.sync || !isLibraryOwner(lib) || lib.sync.provider !== 'webdav' || lib.sync.creds)
     throw new Error(tx('Only the owner can manage this access.'))
   return lib
+}
+
+export async function removeLibraryOwner(libId, targetId) {
+  const check = (lib) => {
+    if (!isLibraryOwner(lib)) throw new Error(tx('Only owners can remove another owner.'))
+    const member = lib.members?.[targetId]
+    if (!member || member.role !== 'owner' || member.removedAt) throw new Error(tx('This owner is no longer a member.'))
+    if (targetId === me()) throw new Error(tx('You cannot remove yourself here.'))
+    if (activeOwners(lib).length < 2) throw new Error(tx('Keep at least one owner in the library.'))
+    return member
+  }
+  const initial = await db.libraries.get(libId)
+  check(initial)
+  if (initial.sync) await syncLibrary(libId, { fresh: true })
+  const stamp = now(), actor = me()
+  let original
+  await db.transaction('rw', db.libraries, async () => {
+    const latest = await db.libraries.get(libId)
+    original = check(latest)
+    await db.libraries.update(libId, { members: { ...latest.members,
+      [targetId]: { ...original, removedAt: stamp, removedBy: actor, updatedAt: stamp } }, updatedAt: stamp })
+  })
+  try {
+    if (initial.sync) await syncLibrary(libId, { fresh: true })
+    touched(libId)
+  } catch (error) {
+    await db.transaction('rw', db.libraries, async () => {
+      const latest = await db.libraries.get(libId)
+      if (latest?.members?.[targetId]?.removedAt === stamp && latest.members[targetId].removedBy === actor)
+        await db.libraries.update(libId, { members: { ...latest.members, [targetId]: original } })
+    })
+    throw error
+  }
 }
 
 export function accessInvite(lib, accessId) {

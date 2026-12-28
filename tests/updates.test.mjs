@@ -16,7 +16,7 @@ before(async () => {
   for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, value })
   server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
   notifications = await server.ssrLoadModule('/src/notifications.js')
-  updater = await server.ssrLoadModule('/src/appUpdater.js')
+  updater = await server.ssrLoadModule('/src/updateFlow.js')
   const { db } = await server.ssrLoadModule('/src/db.js')
   db.notifications.get = async () => undefined
   db.notifications.put = async () => undefined
@@ -63,7 +63,83 @@ test('source changes have independent check throttles and retain APK digest/size
   assert.equal(urls.length, 2)
   assert.ok(urls[1].includes('/owner/second/releases/latest'))
 })
-test('automatic installation waits while editing, importing, or connecting an account', () => {
-  for (const path of ['/edit', '/add', '/import-export', '/cloud', '/share', '/oauth']) assert.equal(updater.canAutoInstall(path), false)
-  for (const path of ['/', '/book', '/settings', '/trending']) assert.equal(updater.canAutoInstall(path), true)
+test('a requested update waits while editing, importing, or connecting an account', () => {
+  for (const path of ['/edit', '/add', '/import-export', '/cloud', '/share', '/oauth']) assert.equal(updater.safeUpdatePath(path), false)
+  for (const path of ['/', '/book', '/settings', '/trending']) assert.equal(updater.safeUpdatePath(path), true)
+})
+
+function updateFlow() {
+  const calls = { downloads: 0, installs: 0, states: [] }
+  const context = { update: { repo: 'owner/repo', version: '9.0.0', apk: 'https://example.test/update.apk' }, safe: true }
+  const plugin = {
+    start: async (args) => { calls.downloads++; return { phase: 'downloading', version: args.version, url: args.url } },
+    install: async () => { calls.installs++ },
+  }
+  const flow = updater.createUpdateFlow({ plugin, getUpdate: () => context.update, onState: (s) => calls.states.push(s), canContinue: () => context.safe })
+  const ready = () => flow.receive({ phase: 'ready', version: '9.0.0', url: 'https://example.test/update.apk' })
+  return { flow, calls, context, ready, plugin }
+}
+
+test('startup, notifications and a restored ready APK never download or install without a click', async () => {
+  const { flow, calls, ready } = updateFlow()
+  await flow.resume()
+  ready()
+  await flow.resume()
+  assert.equal(calls.downloads, 0)
+  assert.equal(calls.installs, 0)
+})
+
+test('one click downloads then installs the approved release only', async () => {
+  const { flow, calls, context, ready } = updateFlow()
+  await flow.open(context.update)
+  assert.equal(calls.downloads, 1)
+  assert.equal(calls.installs, 0)
+  ready()
+  await flow.resume()
+  await flow.resume()
+  assert.equal(calls.installs, 1)
+})
+
+test('restarting the app requires a new click even if a previous app session approved the APK', async () => {
+  const previous = updateFlow()
+  await previous.flow.open(previous.context.update)
+  const next = updateFlow()
+  next.ready()
+  await next.flow.resume()
+  assert.equal(next.calls.installs, 0)
+  await next.flow.open(next.context.update)
+  assert.equal(next.calls.installs, 1)
+  assert.equal(next.calls.downloads, 0)
+})
+
+test('approval is not reused for a different configured source', async () => {
+  const { flow, calls, context, ready } = updateFlow()
+  await flow.open(context.update)
+  context.update = { ...context.update, repo: 'another/repo', apk: 'https://another.test/update.apk' }
+  ready()
+  await flow.resume()
+  assert.equal(calls.installs, 0)
+  await flow.open(context.update)
+  assert.equal(calls.downloads, 2)
+  assert.equal(calls.installs, 0)
+})
+
+test('an approved download waits for a safe foreground screen', async () => {
+  const { flow, calls, context, ready } = updateFlow()
+  await flow.open(context.update)
+  context.safe = false
+  ready()
+  await flow.resume()
+  assert.equal(calls.installs, 0)
+  context.safe = true
+  await flow.resume()
+  assert.equal(calls.installs, 1)
+})
+
+test('double clicking starts one download; an unverified old staged APK is downloaded again', async () => {
+  const { flow, calls, context } = updateFlow()
+  flow.receive({ phase: 'ready', version: '9.0.0' })
+  await Promise.all([flow.open(context.update), flow.open(context.update)])
+  assert.equal(calls.downloads, 1)
+  assert.equal(calls.installs, 0)
 })

@@ -783,5 +783,16 @@
   "Your reading and ratings stay on this device with read-only access.": "Your reading and ratings stay on this device with read-only access.",
   "Reconnect the owner’s original cloud account to manage this access.": "Reconnect the owner’s original cloud account to manage this access.",
   "Revoke active sharing accesses before changing or disconnecting cloud sync.": "Revoke active sharing accesses before changing or disconnecting cloud sync.",
-  "Revoke active sharing accesses before deleting this library from the owner’s device.": "Revoke active sharing accesses before deleting this library from the owner’s device."
+  "Revoke active sharing accesses before deleting this library from the owner’s device.": "Revoke active sharing accesses before deleting this library from the owner’s device.",
+  "Updates require your confirmation": "Updates require your confirmation",
+  "You are notified when a version is available. Tap Update to download and install it.": "You are notified when a version is available. Tap Update to download and install it.",
+  "Only owners can remove another owner.": "Only owners can remove another owner.",
+  "This owner is no longer a member.": "This owner is no longer a member.",
+  "You cannot remove yourself here.": "You cannot remove yourself here.",
+  "Keep at least one owner in the library.": "Keep at least one owner in the library.",
+  "An owner removed your membership from this library.": "An owner removed your membership from this library.",
+  "Remove owner {0}": "Remove owner {0}",
+  "Remove {0} from this library? Their owner membership will be removed.": "Remove {0} from this library? Their owner membership will be removed.",
+  "Owner removed": "Owner removed",
+  "Remove owner": "Remove owner"
 }

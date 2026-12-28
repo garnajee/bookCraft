@@ -783,5 +783,16 @@
   "Your reading and ratings stay on this device with read-only access.": "En lecture seule, vos lectures et notes restent sur cet appareil.",
   "Reconnect the owner’s original cloud account to manage this access.": "Reconnectez le compte cloud d’origine du propriétaire pour gérer cet accès.",
   "Revoke active sharing accesses before changing or disconnecting cloud sync.": "Révoquez les accès partagés actifs avant de modifier ou de déconnecter la synchronisation cloud.",
-  "Revoke active sharing accesses before deleting this library from the owner’s device.": "Révoquez les accès partagés actifs avant de supprimer cette bibliothèque de l’appareil du propriétaire."
+  "Revoke active sharing accesses before deleting this library from the owner’s device.": "Révoquez les accès partagés actifs avant de supprimer cette bibliothèque de l’appareil du propriétaire.",
+  "Updates require your confirmation": "Mises à jour après votre confirmation",
+  "You are notified when a version is available. Tap Update to download and install it.": "Vous êtes averti d’une nouvelle version. Touchez Mettre à jour pour la télécharger et l’installer.",
+  "Only owners can remove another owner.": "Seuls les propriétaires peuvent retirer un autre propriétaire.",
+  "This owner is no longer a member.": "Ce propriétaire ne fait plus partie de la bibliothèque.",
+  "You cannot remove yourself here.": "Vous ne pouvez pas vous retirer ici.",
+  "Keep at least one owner in the library.": "Conservez au moins un propriétaire dans la bibliothèque.",
+  "An owner removed your membership from this library.": "Un propriétaire a retiré votre accès à cette bibliothèque.",
+  "Remove owner {0}": "Retirer le propriétaire {0}",
+  "Remove {0} from this library? Their owner membership will be removed.": "Retirer {0} de cette bibliothèque ? Son accès en tant que propriétaire sera supprimé.",
+  "Owner removed": "Propriétaire retiré",
+  "Remove owner": "Retirer ce propriétaire"
 }
